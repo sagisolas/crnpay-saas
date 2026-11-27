@@ -1,0 +1,3 @@
+gatewayName: crnpay-mt
+gatewayNamespace: prod
+subDomain: streamer

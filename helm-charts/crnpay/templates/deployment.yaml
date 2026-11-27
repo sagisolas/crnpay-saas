@@ -10,11 +10,11 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: crnpay
+      {{- include "crnpay.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: crnpay
+        {{- include "crnpay.labels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -69,10 +69,10 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: crnpay-config
+            name: {{ .Chart.Name }}
         - name: data
           persistentVolumeClaim:
-            claimName: crnpay-data
+            claimName: {{ .Chart.Name }}
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
