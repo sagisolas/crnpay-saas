@@ -1,0 +1,13 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: crnpay-chart
+spec:
+  interval: 1m
+  url: {{ .Values.ociUrl }}
+  ref:
+    tag: {{ .Values.chartVersion }}
+  insecure: {{ .Values.insecureUrl }}
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

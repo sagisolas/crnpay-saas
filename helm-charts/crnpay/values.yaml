@@ -1,3 +1,13 @@
 gatewayName: crnpay-mt
 gatewayNamespace: prod
 subDomain: streamer
+
+image:
+  repository: crnpay
+  tag: ""
+
+config:
+  streamerName: Local test
+  tokens:
+    - id: btc
+      zpub: zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs

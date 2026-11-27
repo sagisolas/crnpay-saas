@@ -1,0 +1,30 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: crnpay-vlad
+  namespace: streamer-vlad
+spec:
+  interval: 10m
+  retryInterval: 5m
+  maxHistory: 3
+  chartRef:
+    kind: OCIRepository
+    name: crnpay-chart
+    namespace: prod
+  install:
+    remediation:
+      retries: 0
+  upgrade:
+    remediation:
+      retries: 0
+  values:
+    subDomain: vlad
+
+    image:
+      tag: dev
+
+    config:
+      streamerName: Vladislav
+      tokens:
+        - id: btc
+          zpub: zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs
