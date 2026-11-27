@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crnpay-config
+  labels:
+    app.kubernetes.io/name: crnpay
+data:
+  config.json: |
+    {
+      "streamerName": "Local test",
+      "tokens": [
+        {
+          "id": "btc",
+          "zpub": "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs"
+        }
+      ]
+    }
