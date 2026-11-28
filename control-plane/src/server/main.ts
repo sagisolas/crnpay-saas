@@ -1,13 +1,23 @@
 import { serve } from "@hono/node-server";
 import { z } from "zod";
 import { createApp } from "./app.js";
+import { defaultKubeConfig, kubeCluster } from "./instances/cluster.js";
 import { parseEnv } from "./platform/env.js";
 import { createLogger } from "./platform/logger.js";
 
 function main(): void {
   const env = parseEnv(process.env);
   const logger = createLogger(env.LOG_LEVEL);
-  const app = createApp({ instanceDomain: env.INSTANCE_DOMAIN });
+  const app = createApp({
+    cluster: kubeCluster(defaultKubeConfig()),
+    settings: {
+      namespacePrefix: env.NAMESPACE_PREFIX,
+      chartRef: { name: env.CHART_REF_NAME, namespace: env.CHART_REF_NAMESPACE },
+      instanceDomain: env.INSTANCE_DOMAIN,
+      instanceScheme: env.INSTANCE_SCHEME,
+      instancePort: env.INSTANCE_PORT,
+    },
+  });
 
   const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     logger.info({ port: info.port }, "server started");

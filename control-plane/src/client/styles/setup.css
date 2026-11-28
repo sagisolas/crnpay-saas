@@ -224,3 +224,7 @@
 .setup .field:has(.error:not(:empty)) .hint > :first-child {
   display: block;
 }
+
+#form-error {
+  margin-bottom: 14px;
+}

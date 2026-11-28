@@ -46,10 +46,24 @@ function subdomainIssues(subdomain: string, t: Strings): Issue[] {
   return [];
 }
 
-function apiKeyIssues(draft: Draft, t: Strings): Issue[] {
+export function neededApiKeys(draft: Draft): ApiKey[] {
   const needed = new Set(draft.tokens.map((token) => catalogToken(token.id)?.apiKey));
-  return (["etherscan", "trongrid"] as const)
-    .filter((key) => needed.has(key) && !draft.apiKeys[key])
+  return (["etherscan", "trongrid"] as const).filter((key) => needed.has(key));
+}
+
+export function draftOverrides(draft: Draft) {
+  return {
+    streamerName: draft.streamerName,
+    tokens: draft.tokens.map((token) => ({
+      id: token.id,
+      [catalogToken(token.id)?.secretField ?? "address"]: token.value.trim(),
+    })),
+  };
+}
+
+function apiKeyIssues(draft: Draft, t: Strings): Issue[] {
+  return neededApiKeys(draft)
+    .filter((key) => !draft.apiKeys[key])
     .map((key) => ({ field: apiKeyFieldId(key), message: t.apiKeyRequired }));
 }
 
@@ -62,7 +76,7 @@ function issueField(path: PropertyKey[], draft: Draft): string {
   if (head === "tokens" && token && typeof field === "string") {
     return tokenFieldId(token.id, field);
   }
-  return head === "tokens" ? "tokens" : "form";
+  return head === "tokens" ? "tokens" : "general";
 }
 
 function configIssues(draft: Draft, t: Strings): { config?: Config; issues: Issue[] } {
@@ -73,15 +87,8 @@ function configIssues(draft: Draft, t: Strings): { config?: Config; issues: Issu
   if (unknown.length > 0) {
     return { issues: [{ field: "tokens", message: t.unknownToken }] };
   }
-  const overrides = {
-    streamerName: draft.streamerName,
-    tokens: draft.tokens.map((token) => ({
-      id: token.id,
-      [catalogToken(token.id)?.secretField ?? "address"]: token.value.trim(),
-    })),
-  };
   try {
-    return { config: parseConfig(mergeConfig(catalogDefaults, overrides)), issues: [] };
+    return { config: parseConfig(mergeConfig(catalogDefaults, draftOverrides(draft))), issues: [] };
   } catch (error) {
     if (!(error instanceof z.ZodError)) {
       throw error;

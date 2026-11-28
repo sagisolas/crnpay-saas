@@ -1,7 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import { DEV_OWNER_ID } from "./instances/instances.js";
+import { OWNER_LABEL } from "./instances/manifests.js";
+import { memoryCluster, type MemoryCluster } from "./test-support/memory-cluster.js";
 
-const app = createApp({ instanceDomain: "crnpay.localhost" });
+let cluster: MemoryCluster;
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  cluster = memoryCluster();
+  app = createApp({
+    cluster,
+    settings: {
+      namespacePrefix: "streamer-",
+      chartRef: { name: "crnpay-chart", namespace: "platform" },
+      instanceDomain: "crnpay.localhost",
+      instanceScheme: "http",
+    },
+  });
+});
 
 const postPreview = (body: unknown) =>
   app.request("/preview", {
@@ -48,6 +65,51 @@ describe("app", () => {
       "token-eth-address",
       "etherscanKey",
     ]);
+  });
+
+  it("reports a subdomain taken by someone else", async () => {
+    cluster.namespaces.set("streamer-taken", { [OWNER_LABEL]: "someone-else" });
+
+    const res = await postPreview({
+      subdomain: "taken",
+      streamerName: "Bob",
+      tokens: [],
+      apiKeys: { etherscan: false, trongrid: false },
+    });
+    const body = (await res.json()) as { issues: { field: string }[] };
+
+    expect(body.issues.map((issue) => issue.field)).toEqual(["subdomain", "tokens"]);
+  });
+
+  it("redirects home to setup without an instance", async () => {
+    const res = await app.request("/");
+    expect(res.headers.get("location")).toBe("/setup");
+  });
+
+  it("creates an instance and shows it on home", async () => {
+    const create = await app.request("/instances", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        subdomain: "mine",
+        streamerName: "Me",
+        tokens: [
+          {
+            id: "btc",
+            value:
+              "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs",
+          },
+        ],
+        apiKeys: { etherscan: "", trongrid: "" },
+      }),
+    });
+    expect(create.status).toBe(201);
+    expect(cluster.namespaces.get("streamer-mine")?.[OWNER_LABEL]).toBe(DEV_OWNER_ID);
+
+    const home = await app.request("/", { headers: { "accept-language": "en" } });
+    expect(await home.text()).toContain('data-state="deploying"');
+    expect((await app.request("/setup")).headers.get("location")).toBe("/");
+    expect(await (await app.request("/status")).json()).toEqual({ state: "deploying" });
   });
 
   it("rejects a malformed draft", async () => {

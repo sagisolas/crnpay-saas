@@ -30,7 +30,7 @@ const inputValue = (selector: string): string =>
 const checkedTokens = (): HTMLInputElement[] =>
   Array.from(form?.querySelectorAll<HTMLInputElement>('input[name="tokens"]:checked') ?? []);
 
-function readDraft() {
+function readForm() {
   return {
     subdomain: inputValue("#subdomain").trim().toLowerCase(),
     streamerName: inputValue("#streamerName"),
@@ -39,8 +39,19 @@ function readDraft() {
       value: inputValue(`[data-token-value="${input.value}"]`),
     })),
     apiKeys: {
-      etherscan: inputValue("#etherscanKey").trim() !== "",
-      trongrid: inputValue("#trongridKey").trim() !== "",
+      etherscan: inputValue("#etherscanKey"),
+      trongrid: inputValue("#trongridKey"),
+    },
+  };
+}
+
+function readDraft() {
+  const { apiKeys, ...draft } = readForm();
+  return {
+    ...draft,
+    apiKeys: {
+      etherscan: apiKeys.etherscan.trim() !== "",
+      trongrid: apiKeys.trongrid.trim() !== "",
     },
   };
 }
@@ -133,20 +144,37 @@ function showIssues(issues: Issue[]): void {
   }
 }
 
+function showRequestFailed(): void {
+  if (formError) {
+    formError.textContent = form?.dataset["requestFailed"] ?? "";
+    formError.hidden = false;
+  }
+}
+
+async function fetchPreview(): Promise<PreviewResponse | undefined> {
+  try {
+    const response = await fetch("/preview", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(readDraft()),
+    });
+    return response.ok ? ((await response.json()) as PreviewResponse) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function refresh(): Promise<void> {
   const request = ++latestRequest;
-  const response = await fetch("/preview", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(readDraft()),
-  });
-  if (!response.ok) {
-    return;
-  }
-  const { html, issues } = (await response.json()) as PreviewResponse;
+  const result = await fetchPreview();
   if (request !== latestRequest) {
     return;
   }
+  if (!result) {
+    showRequestFailed();
+    return;
+  }
+  const { html, issues } = result;
   if (html !== lastHtml) {
     updatePreview(html);
     lastHtml = html;
@@ -184,9 +212,7 @@ function onInput(event: Event): void {
   syncVisibility();
   clearTimeout(timer);
   timer = setTimeout(() => {
-    refresh().catch((error: unknown) => {
-      console.warn("preview update failed", error);
-    });
+    void refresh();
   }, PREVIEW_DELAY_MS);
 }
 
@@ -215,8 +241,40 @@ form?.querySelector<HTMLElement>('[role="tablist"]')?.addEventListener("click", 
   }
 });
 form?.querySelector<HTMLElement>('[role="tablist"]')?.addEventListener("keydown", onTabKey);
+async function submit(): Promise<void> {
+  const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (button) {
+    button.disabled = true;
+  }
+  try {
+    const response = await fetch("/instances", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(readForm()),
+    });
+    if (response.ok) {
+      window.location.assign("/");
+      return;
+    }
+    if (response.status !== 422) {
+      showRequestFailed();
+      return;
+    }
+    const { issues } = (await response.json()) as { issues: Issue[] };
+    issues.forEach((issue) => touched.add(issue.field));
+    showIssues(issues);
+  } catch {
+    showRequestFailed();
+  } finally {
+    if (button) {
+      button.disabled = false;
+    }
+  }
+}
+
 form?.addEventListener("submit", (event) => {
   event.preventDefault();
+  void submit();
 });
 if (frame) {
   new ResizeObserver(fitPreview).observe(frame);

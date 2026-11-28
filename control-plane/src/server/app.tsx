@@ -7,9 +7,20 @@ import { resolveLocale } from "@sagisolas/crnpay/ui/locale";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
+import type { Cluster } from "./instances/cluster.js";
+import {
+  checkDraft,
+  createInstance,
+  createSchema,
+  DEV_OWNER_ID,
+  findInstance,
+  instanceDraft,
+  type InstanceSettings,
+} from "./instances/instances.js";
 import { catalog } from "./setup/catalog.js";
-import { draftSchema, validateDraft, type Draft } from "./setup/draft.js";
+import { draftSchema, type Draft } from "./setup/draft.js";
 import { renderPreview } from "./setup/preview.js";
+import { HomePage } from "./ui/home-page.js";
 import { SetupPage } from "./ui/setup-page.js";
 import { stringsFor } from "./ui/strings.js";
 
@@ -27,10 +38,13 @@ const emptyDraft: Draft = {
 };
 
 interface AppDeps {
-  instanceDomain: string;
+  cluster: Cluster;
+  settings: InstanceSettings;
 }
 
-export function createApp({ instanceDomain }: AppDeps) {
+const owner = DEV_OWNER_ID;
+
+export function createApp({ cluster, settings }: AppDeps) {
   const app = new Hono();
   app.use(secureHeaders());
 
@@ -51,12 +65,38 @@ export function createApp({ instanceDomain }: AppDeps) {
     }),
   );
 
+  app.get("/", async (c) => {
+    const instance = await findInstance(cluster, settings, owner);
+    if (!instance) {
+      return c.redirect("/setup");
+    }
+    const locale = resolveLocale(c);
+    const previewHtml = await renderPreview(instanceDraft(instance.values), locale);
+    return c.html(
+      <I18nProvider value={createI18n(locale)}>
+        <HomePage status={instance.status} previewHtml={previewHtml} />
+      </I18nProvider>,
+    );
+  });
+
+  app.get("/status", async (c) => {
+    const instance = await findInstance(cluster, settings, owner);
+    return instance ? c.json(instance.status) : c.json({ error: "no instance" }, 404);
+  });
+
   app.get("/setup", async (c) => {
+    if (await findInstance(cluster, settings, owner)) {
+      return c.redirect("/");
+    }
     const locale = resolveLocale(c);
     const previewHtml = await renderPreview(emptyDraft, locale);
     return c.html(
       <I18nProvider value={createI18n(locale)}>
-        <SetupPage tokens={catalog} instanceDomain={instanceDomain} previewHtml={previewHtml} />
+        <SetupPage
+          tokens={catalog}
+          instanceDomain={settings.instanceDomain}
+          previewHtml={previewHtml}
+        />
       </I18nProvider>,
     );
   });
@@ -67,8 +107,19 @@ export function createApp({ instanceDomain }: AppDeps) {
       return c.json({ error: "invalid draft" }, 400);
     }
     const locale = resolveLocale(c);
-    const { issues } = validateDraft(parsed.data, stringsFor(locale));
+    const t = stringsFor(locale);
+    const { issues } = await checkDraft(cluster, settings, owner, parsed.data, t);
     return c.json({ html: await renderPreview(parsed.data, locale), issues });
+  });
+
+  app.post("/instances", bodyLimit({ maxSize: MAX_BODY_BYTES }), async (c) => {
+    const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: "invalid draft" }, 400);
+    }
+    const t = stringsFor(resolveLocale(c));
+    const issues = await createInstance(cluster, settings, owner, parsed.data, t);
+    return issues.length > 0 ? c.json({ issues }, 422) : c.json({}, 201);
   });
 
   return app;

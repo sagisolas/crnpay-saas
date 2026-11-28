@@ -35,7 +35,7 @@ export function SetupPage({ tokens, instanceDomain, previewHtml }: SetupPageProp
         </header>
 
         <section class="panel">
-          <form id="setup-form" novalidate>
+          <form id="setup-form" novalidate data-request-failed={t.requestFailed}>
             <div class="setup-row">
               <Field id="subdomain" label={t.subdomain} hint={t.subdomainHint}>
                 <div class="amount-wrap">
@@ -150,7 +150,7 @@ export function SetupPage({ tokens, instanceDomain, previewHtml }: SetupPageProp
             })}
 
             <Banner tone="error" id="form-error" hidden />
-            <Button variant="primary" type="submit" disabled>
+            <Button variant="primary" type="submit">
               {t.create}
             </Button>
           </form>

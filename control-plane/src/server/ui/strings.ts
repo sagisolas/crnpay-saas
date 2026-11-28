@@ -25,6 +25,15 @@ const en = {
   unknownToken: "This option isn’t available anymore.",
   apiKeyRequired: "Required for the options you picked.",
   previewName: "Your name",
+  subdomainTaken: "This address is taken. Pick another one.",
+  instanceExists: "You already have a page.",
+  subdomainStarted: "You already reserved “{subdomain}”. Use it to finish setting up.",
+  apiKeyRejected: "The provider didn’t accept this key.",
+  requestFailed: "Something went wrong. Try again in a moment.",
+  homeTitle: "Your donation page",
+  statusDeploying: "Your page is being deployed…",
+  statusFailed: "Deployment failed:",
+  openPage: "Open live page",
 } as const;
 
 export type Strings = Record<keyof typeof en, string>;
@@ -54,6 +63,16 @@ const ru: Strings = {
   unknownToken: "Этот вариант больше недоступен.",
   apiKeyRequired: "Нужен для выбранных вариантов.",
   previewName: "Ваше имя",
+  subdomainTaken: "Этот адрес занят. Выберите другой.",
+  instanceExists: "У вас уже есть страница.",
+  subdomainStarted:
+    "Вы уже заняли адрес «{subdomain}». Используйте его, чтобы завершить настройку.",
+  apiKeyRejected: "Провайдер не принял этот ключ.",
+  requestFailed: "Что-то пошло не так. Попробуйте ещё раз чуть позже.",
+  homeTitle: "Ваша страница донатов",
+  statusDeploying: "Страница разворачивается…",
+  statusFailed: "Развёртывание не удалось:",
+  openPage: "Открыть страницу",
 };
 
 const dictionaries: Record<Locale, Strings> = { en, ru };

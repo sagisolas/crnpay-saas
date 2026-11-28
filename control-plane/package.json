@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "pnpm build:client && tsx watch --env-file=.env src/server/main.ts | pino-pretty",
     "build": "tsc -p tsconfig.build.json && pnpm build:client",
-    "build:client": "esbuild src/client/setup.ts --bundle --minify --format=esm --target=es2022 --outdir=dist/public",
+    "build:client": "esbuild src/client/setup.ts src/client/home.ts --bundle --minify --format=esm --target=es2022 --outdir=dist/public",
     "start": "node dist/server/main.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/client/tsconfig.json",
     "lint": "eslint .",
@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.9",
+    "@kubernetes/client-node": "2.0.2",
     "@sagisolas/crnpay": "^1.0.3",
     "hono": "^4.13.19",
     "pino": "^10.4.0",
