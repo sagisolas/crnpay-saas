@@ -6,4 +6,4 @@ metadata:
     {{- include "crnpay.labels" . | nindent 4 }}
 data:
   config.json: |
-    {{- .Values.config | toPrettyJson | nindent 4 }}
+    {{- dict "streamerName" .Values.streamerName "tokens" .Values.tokens | toPrettyJson | nindent 4 }}

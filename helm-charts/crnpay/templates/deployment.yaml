@@ -4,10 +4,10 @@ metadata:
   name: {{ .Chart.Name }}
   labels:
     {{- include "crnpay.labels" . | nindent 4 }}
-annotations:
-  checksum/config: {{ .Values.config | toJson | sha256sum }}
+  annotations:
+    checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    crnpay/secret-revision: {{ .Values.secretRevision | quote }}
 spec:
-  replicas: 1
   strategy:
     type: Recreate
   selector:
@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: crnpay
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

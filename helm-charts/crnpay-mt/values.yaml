@@ -1,3 +1,0 @@
-chartVersion: 0.1.0
-ociUrl: oci://k3d-registry.localhost:5000/charts/crnpay
-insecureUrl: true

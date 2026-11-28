@@ -1,13 +1,13 @@
-gatewayName: crnpay-mt
-gatewayNamespace: prod
-subDomain: streamer
+secretRevision: 1
+gatewayName: crnpay-control-plane
+gatewayNamespace: crnpay-control-plane
+hostname: streamer.localhost
 
 image:
   repository: crnpay
-  tag: ""
+  tag: dev
 
-config:
-  streamerName: Local test
-  tokens:
-    - id: btc
-      zpub: zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs
+streamerName: Streamer name
+tokens:
+  - id: btc
+    zpub: undefined

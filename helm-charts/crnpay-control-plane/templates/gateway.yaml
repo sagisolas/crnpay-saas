@@ -11,7 +11,10 @@ spec:
       port: 8000
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              crnpay/control-plane-routed: "true"
 
     # - name: https
     #   protocol: HTTPS

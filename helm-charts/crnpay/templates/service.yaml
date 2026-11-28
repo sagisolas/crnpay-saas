@@ -25,7 +25,7 @@ spec:
       kind: Gateway
 
   hostnames:
-    - {{ .Values.subDomain }}.localhost
+    - {{ .Values.hostname }}
 
   rules:
      - backendRefs:
