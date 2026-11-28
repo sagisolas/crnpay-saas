@@ -8,10 +8,11 @@
   },
   "packageManager": "pnpm@11.8.0",
   "scripts": {
-    "dev": "tsx watch --env-file=.env src/server/main.ts | pino-pretty",
-    "build": "tsc -p tsconfig.build.json",
+    "dev": "pnpm build:client && tsx watch --env-file=.env src/server/main.ts | pino-pretty",
+    "build": "tsc -p tsconfig.build.json && pnpm build:client",
+    "build:client": "esbuild src/client/setup.ts --bundle --minify --format=esm --target=es2022 --outdir=dist/public",
     "start": "node dist/server/main.js",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/client/tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "format": "prettier --write .",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.10.1",

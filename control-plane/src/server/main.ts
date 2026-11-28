@@ -7,7 +7,7 @@ import { createLogger } from "./platform/logger.js";
 function main(): void {
   const env = parseEnv(process.env);
   const logger = createLogger(env.LOG_LEVEL);
-  const app = createApp();
+  const app = createApp({ instanceDomain: env.INSTANCE_DOMAIN });
 
   const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     logger.info({ port: info.port }, "server started");

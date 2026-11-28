@@ -1,53 +1,57 @@
-import { mergeConfig, parseConfig } from "@sagisolas/crnpay/config";
-import catalog from "@sagisolas/crnpay/config.default.json" with { type: "json" };
-import { formatAmount } from "@sagisolas/crnpay/shared/amount";
-import { DonatePage } from "@sagisolas/crnpay/ui/donate-page";
-import { createI18n, I18nProvider } from "@sagisolas/crnpay/ui/i18n";
-import { tokenIcon } from "@sagisolas/crnpay/ui/icons";
-import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 
+const app = createApp({ instanceDomain: "crnpay.localhost" });
+
+const postPreview = (body: unknown) =>
+  app.request("/preview", {
+    method: "POST",
+    headers: { "content-type": "application/json", "accept-language": "en" },
+    body: JSON.stringify(body),
+  });
+
 describe("app", () => {
   it("reports health", async () => {
-    const res = await createApp().request("/health");
+    const res = await app.request("/health");
     expect(await res.json()).toEqual({ status: "ok" });
   });
 
   it("serves crnpay assets", async () => {
-    const res = await createApp().request("/assets/donate.css");
+    const res = await app.request("/assets/donate.css");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/css");
   });
-});
 
-describe("crnpay ui", () => {
-  it("renders the donation page from a merged config", async () => {
-    const config = parseConfig(
-      mergeConfig(catalog, {
-        streamerName: "alice",
-        tokens: [{ id: "usdt-tron", address: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t" }],
-      }),
-    );
-    const tokens = config.tokens.map((token) => ({
-      id: token.id,
-      symbol: token.symbol,
-      networkName: token.networkName,
-      decimals: token.decimals,
-      minimum: formatAmount(token.minimum, token.decimals),
-      icon: tokenIcon(token),
-    }));
-    const app = new Hono().get("/", (c) =>
-      c.html(
-        <I18nProvider value={createI18n("en")}>
-          <DonatePage streamerName={config.streamerName} tokens={tokens} testMode={false} />
-        </I18nProvider>,
-      ),
-    );
+  it("renders the setup page with a preview", async () => {
+    const res = await app.request("/setup", { headers: { "accept-language": "en" } });
+    const html = await res.text();
 
-    const html = await (await app.request("/")).text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('id="setup-form"');
+    expect(html).toContain(".crnpay.localhost");
+    expect(html).toContain('sandbox="allow-same-origin"');
+  });
 
-    expect(html).toContain("<h1>alice</h1>");
-    expect(html).toContain("USDT");
+  it("returns preview html and issues for a draft", async () => {
+    const res = await postPreview({
+      subdomain: "x",
+      streamerName: "Bob",
+      tokens: [{ id: "eth", value: "" }],
+      apiKeys: { etherscan: false, trongrid: false },
+    });
+    const body = (await res.json()) as { html: string; issues: { field: string }[] };
+
+    expect(res.status).toBe(200);
+    expect(body.html).toContain("<h1>Bob</h1>");
+    expect(body.issues.map((issue) => issue.field)).toEqual([
+      "subdomain",
+      "token-eth-address",
+      "etherscanKey",
+    ]);
+  });
+
+  it("rejects a malformed draft", async () => {
+    const res = await postPreview({ subdomain: 1 });
+    expect(res.status).toBe(400);
   });
 });

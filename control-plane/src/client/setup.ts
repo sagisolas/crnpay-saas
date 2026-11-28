@@ -1,0 +1,228 @@
+import "./styles/setup.css";
+
+interface Issue {
+  field: string;
+  message: string;
+}
+
+interface PreviewResponse {
+  html: string;
+  issues: Issue[];
+}
+
+const PREVIEW_DELAY_MS = 300;
+const PREVIEW_WIDTH = 1280;
+const SUFFIX_GAP_PX = 24;
+
+const form = document.querySelector<HTMLFormElement>("#setup-form");
+const preview = document.querySelector<HTMLIFrameElement>("#preview");
+const frame = document.querySelector<HTMLElement>(".preview-frame");
+const formError = document.querySelector<HTMLElement>("#form-error");
+
+const touched = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let lastHtml = "";
+let latestRequest = 0;
+
+const inputValue = (selector: string): string =>
+  form?.querySelector<HTMLInputElement>(selector)?.value ?? "";
+
+const checkedTokens = (): HTMLInputElement[] =>
+  Array.from(form?.querySelectorAll<HTMLInputElement>('input[name="tokens"]:checked') ?? []);
+
+function readDraft() {
+  return {
+    subdomain: inputValue("#subdomain").trim().toLowerCase(),
+    streamerName: inputValue("#streamerName"),
+    tokens: checkedTokens().map((input) => ({
+      id: input.value,
+      value: inputValue(`[data-token-value="${input.value}"]`),
+    })),
+    apiKeys: {
+      etherscan: inputValue("#etherscanKey").trim() !== "",
+      trongrid: inputValue("#trongridKey").trim() !== "",
+    },
+  };
+}
+
+function syncVisibility(): void {
+  const checked = new Set(checkedTokens().map((input) => input.value));
+  const neededKeys = new Set(
+    checkedTokens().map(
+      (input) => input.closest<HTMLElement>("[data-api-key-for]")?.dataset["apiKeyFor"],
+    ),
+  );
+  form?.querySelectorAll<HTMLInputElement>("[data-token-value]").forEach((input) => {
+    input.disabled = !checked.has(input.dataset["tokenValue"] ?? "");
+  });
+  form?.querySelectorAll<HTMLElement>("[data-api-key]").forEach((field) => {
+    field.hidden = !neededKeys.has(field.dataset["apiKey"]);
+  });
+  tabs().forEach((tab) => {
+    tab.toggleAttribute("data-enabled", checked.has(tab.dataset["tab"] ?? ""));
+  });
+}
+
+const tabs = (): HTMLButtonElement[] =>
+  Array.from(form?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+
+function selectTab(selected: HTMLButtonElement): void {
+  for (const tab of tabs()) {
+    const isSelected = tab === selected;
+    tab.setAttribute("aria-selected", String(isSelected));
+    tab.tabIndex = isSelected ? 0 : -1;
+    const panel = document.getElementById(tab.getAttribute("aria-controls") ?? "");
+    if (panel) {
+      panel.hidden = !isSelected;
+    }
+  }
+}
+
+const TAB_KEYS: Readonly<Record<string, (index: number, count: number) => number>> = {
+  ArrowRight: (index, count) => (index + 1) % count,
+  ArrowDown: (index, count) => (index + 1) % count,
+  ArrowLeft: (index, count) => (index - 1 + count) % count,
+  ArrowUp: (index, count) => (index - 1 + count) % count,
+  Home: () => 0,
+  End: (_, count) => count - 1,
+};
+
+function onTabKey(event: KeyboardEvent): void {
+  const move = TAB_KEYS[event.key];
+  const all = tabs();
+  const index = all.findIndex((tab) => tab === event.target);
+  const next = move && index >= 0 ? all[move(index, all.length)] : undefined;
+  if (!next) {
+    return;
+  }
+  event.preventDefault();
+  selectTab(next);
+  next.focus();
+}
+
+function showIssues(issues: Issue[]): void {
+  form?.querySelectorAll<HTMLElement>(".error").forEach((element) => {
+    element.textContent = "";
+  });
+  form?.querySelectorAll("[aria-invalid], [data-invalid]").forEach((element) => {
+    element.removeAttribute("aria-invalid");
+    element.removeAttribute("data-invalid");
+  });
+  const banner: string[] = [];
+  for (const issue of issues) {
+    const error = document.getElementById(`${issue.field}-error`);
+    if (!error) {
+      banner.push(issue.message);
+      continue;
+    }
+    if (!touched.has(issue.field)) {
+      continue;
+    }
+    error.textContent = issue.message;
+    document.getElementById(issue.field)?.setAttribute("aria-invalid", "true");
+    const panel = error.closest<HTMLElement>('[role="tabpanel"]');
+    if (panel) {
+      document
+        .getElementById(panel.getAttribute("aria-labelledby") ?? "")
+        ?.toggleAttribute("data-invalid", true);
+    }
+  }
+  if (formError) {
+    formError.textContent = banner.join(" ");
+    formError.hidden = banner.length === 0;
+  }
+}
+
+async function refresh(): Promise<void> {
+  const request = ++latestRequest;
+  const response = await fetch("/preview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(readDraft()),
+  });
+  if (!response.ok) {
+    return;
+  }
+  const { html, issues } = (await response.json()) as PreviewResponse;
+  if (request !== latestRequest) {
+    return;
+  }
+  if (html !== lastHtml) {
+    updatePreview(html);
+    lastHtml = html;
+  }
+  showIssues(issues);
+}
+
+function updatePreview(html: string): void {
+  const target = preview?.contentDocument;
+  if (!preview || !target || target.URL !== "about:srcdoc") {
+    if (preview) {
+      preview.srcdoc = html;
+    }
+    return;
+  }
+  const next = new DOMParser().parseFromString(html, "text/html");
+  target.documentElement.lang = next.documentElement.lang;
+  target.body.replaceChildren(
+    ...Array.from(next.body.childNodes, (node) => target.importNode(node, true)),
+  );
+}
+
+function fieldOf(target: EventTarget | null): string | undefined {
+  if (!(target instanceof HTMLInputElement)) {
+    return undefined;
+  }
+  return target.name === "tokens" ? "tokens" : target.id;
+}
+
+function onInput(event: Event): void {
+  const field = fieldOf(event.target);
+  if (field) {
+    touched.add(field);
+  }
+  syncVisibility();
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    refresh().catch((error: unknown) => {
+      console.warn("preview update failed", error);
+    });
+  }, PREVIEW_DELAY_MS);
+}
+
+function fitSubdomain(): void {
+  const input = form?.querySelector<HTMLInputElement>("#subdomain");
+  const suffix = input?.parentElement?.querySelector<HTMLElement>(".unit");
+  if (input && suffix) {
+    input.style.paddingRight = `${String(suffix.offsetWidth + SUFFIX_GAP_PX)}px`;
+  }
+}
+
+function fitPreview(): void {
+  if (frame) {
+    frame.style.setProperty("--preview-scale", String(frame.clientWidth / PREVIEW_WIDTH));
+  }
+}
+
+form?.addEventListener("input", onInput);
+form?.querySelector<HTMLElement>('[role="tablist"]')?.addEventListener("click", (event) => {
+  const tab =
+    event.target instanceof Element
+      ? event.target.closest<HTMLButtonElement>('[role="tab"]')
+      : null;
+  if (tab) {
+    selectTab(tab);
+  }
+});
+form?.querySelector<HTMLElement>('[role="tablist"]')?.addEventListener("keydown", onTabKey);
+form?.addEventListener("submit", (event) => {
+  event.preventDefault();
+});
+if (frame) {
+  new ResizeObserver(fitPreview).observe(frame);
+}
+const subdomainSuffix = form?.querySelector<HTMLElement>("#subdomain + .unit");
+if (subdomainSuffix) {
+  new ResizeObserver(fitSubdomain).observe(subdomainSuffix);
+}
+syncVisibility();
