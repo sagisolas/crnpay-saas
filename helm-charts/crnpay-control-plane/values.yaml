@@ -1,5 +1,16 @@
-chartVersion: 0.1.9
-ociUrl: oci://k3d-registry.localhost:5000/charts/crnpay
-insecureUrl: true
-# ociUrl: oci://k3d-registry.localhost:5000/charts/crnpay
-# insecureUrl: false
+userNamespacePrefix: "user-"
+domain: crnpay.localhost
+
+image:
+  repository: crnpay-control-plane
+  tag: dev
+
+crnpayChart:
+  version: 0.1.9
+  ociUrl: oci://k3d-registry.localhost:5000/charts/crnpay
+  insecureUrl: true
+
+crnpayInstance:
+  rootDomain: crnpay.localhost
+  scheme: http
+  port: 8080

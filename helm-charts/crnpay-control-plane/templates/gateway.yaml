@@ -6,7 +6,15 @@ spec:
   gatewayClassName: traefik
 
   listeners:
-    - name: http
+    - name: control-plane-http
+      protocol: HTTP
+      port: 8000
+      hostname: {{ .Values.domain }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+          
+    - name: instances-http
       protocol: HTTP
       port: 8000
       allowedRoutes:

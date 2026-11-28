@@ -1,0 +1,65 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: crnpay-user-namespace-scope
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces, secrets]
+  matchConditions:
+    - name: control-plane-only
+      expression: request.userInfo.username == "system:serviceaccount:{{ .Release.Namespace }}:{{ .Chart.Name }}"
+  validations:
+    - expression: >-
+        (request.kind.kind == "Namespace" ? object.metadata.name : request.namespace).startsWith("{{ .Values.userNamespacePrefix }}")
+      message: the control plane may only write to {{ .Values.userNamespacePrefix }}* namespaces
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: crnpay-user-namespace-scope
+spec:
+  policyName: crnpay-user-namespace-scope
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: crnpay-user-helmrelease-scope
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [helm.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmreleases]
+  matchConditions:
+    - name: control-plane-only
+      expression: request.userInfo.username == "system:serviceaccount:{{ .Release.Namespace }}:{{ .Chart.Name }}"
+  validations:
+    - expression: request.namespace.startsWith("{{ .Values.userNamespacePrefix }}")
+      message: the control plane may only write to {{ .Values.userNamespacePrefix }}* namespaces
+    - expression: >-
+        has(object.spec.chartRef) &&
+        object.spec.chartRef.kind == "OCIRepository" &&
+        object.spec.chartRef.name == "crnpay-chart" &&
+        object.spec.chartRef.namespace == "{{ .Release.Namespace }}" &&
+        !has(object.spec.serviceAccountName) &&
+        !has(object.spec.targetNamespace) &&
+        !has(object.spec.storageNamespace) &&
+        !has(object.spec.postRenderers) &&
+        !has(object.spec.kubeConfig)
+      message: HelmRelease must use the platform chart and no overrides
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: crnpay-user-helmrelease-scope
+spec:
+  policyName: crnpay-user-helmrelease-scope
+  validationActions: [Deny]

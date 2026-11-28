@@ -4,10 +4,10 @@ metadata:
   name: crnpay-chart
 spec:
   interval: 1m
-  url: {{ .Values.ociUrl }}
+  url: {{ .Values.crnpayChart.ociUrl }}
   ref:
-    tag: {{ .Values.chartVersion }}
-  insecure: {{ .Values.insecureUrl }}
+    tag: {{ .Values.crnpayChart.version }}
+  insecure: {{ .Values.crnpayChart.insecureUrl }}
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy

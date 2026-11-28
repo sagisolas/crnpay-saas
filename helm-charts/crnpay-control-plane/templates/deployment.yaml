@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    {{- include "crnpay.labels" . | nindent 4 }}
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "crnpay.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "crnpay.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: true
+      serviceAccountName: {{ .Chart.Name }}
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: crnpay-control-plane
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: INSTANCE_DOMAIN
+              value: {{ .Values.crnpayInstance.rootDomain }}
+            - name: INSTANCE_SCHEME
+              value: {{ .Values.crnpayInstance.scheme }}
+            - name: INSTANCE_PORT
+              value: {{ .Values.crnpayInstance.port | quote }}
+            - name: CHART_REF_NAME
+              value: "crnpay-chart"
+            - name: CHART_REF_NAMESPACE
+              value: {{ .Release.Namespace }}
+            - name: NAMESPACE_PREFIX
+              value: {{ .Values.userNamespacePrefix }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
