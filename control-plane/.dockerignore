@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+Dockerfile
+.dockerignore
+**/*.test.ts
+**/*.test.tsx

@@ -6,7 +6,7 @@ const envSchema = z.object({
   INSTANCE_DOMAIN: z.string().min(1).default("crnpay.localhost"),
   INSTANCE_SCHEME: z.enum(["http", "https"]).default("https"),
   INSTANCE_PORT: z.coerce.number().int().min(1).max(65535).optional(),
-  NAMESPACE_PREFIX: z.string().min(1).default("streamer-"),
+  NAMESPACE_PREFIX: z.string().min(1).default("user-"),
   CHART_REF_NAME: z.string().min(1).default("crnpay-chart"),
   CHART_REF_NAMESPACE: z.string().min(1).default("platform"),
 });
