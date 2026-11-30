@@ -1,16 +1,25 @@
 import { serve } from "@hono/node-server";
 import { z } from "zod";
 import { createApp } from "./app.js";
-import { kratosAuth } from "./auth/kratos.js";
+import { devAuth } from "./auth/dev-auth.js";
+import { kratosAuth, type Auth } from "./auth/kratos.js";
 import { defaultKubeConfig, kubeCluster } from "./instances/cluster.js";
-import { parseEnv } from "./platform/env.js";
+import { parseEnv, type Env } from "./platform/env.js";
 import { createLogger } from "./platform/logger.js";
+
+function authFor(env: Env, logger: ReturnType<typeof createLogger>): Auth {
+  if (env.DEV_AUTH) {
+    logger.warn("DEV_AUTH is on: every request is signed in as the dev account");
+    return devAuth();
+  }
+  return kratosAuth(env.KRATOS_PUBLIC_URL ?? "");
+}
 
 function main(): void {
   const env = parseEnv(process.env);
   const logger = createLogger(env.LOG_LEVEL);
   const app = createApp({
-    auth: kratosAuth(env.KRATOS_PUBLIC_URL),
+    auth: authFor(env, logger),
     cluster: kubeCluster(defaultKubeConfig()),
     settings: {
       namespacePrefix: env.NAMESPACE_PREFIX,

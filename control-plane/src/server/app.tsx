@@ -72,7 +72,8 @@ export function createApp({ auth, cluster, settings }: AppDeps) {
     const flowId = c.req.query("flow");
     const isError = c.req.query("id") !== undefined;
     if (!flowId && !isError) {
-      return c.redirect(LOGIN_FLOW_URL);
+      const signedIn = await auth.session(c.req.header("cookie"));
+      return c.redirect(signedIn ? "/" : LOGIN_FLOW_URL);
     }
     const flow = flowId ? await auth.loginFlow(flowId, c.req.header("cookie")) : undefined;
     if (flowId && !flow) {

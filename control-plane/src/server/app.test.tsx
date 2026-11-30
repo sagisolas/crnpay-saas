@@ -144,6 +144,11 @@ describe("app", () => {
     expect(res.headers.get("location")).toBe("/self-service/login/browser");
   });
 
+  it("sends a signed-in user from login to the page", async () => {
+    const res = await request("/login");
+    expect(res.headers.get("location")).toBe("/");
+  });
+
   it("restarts an unknown login flow", async () => {
     const res = await app.request("/login?flow=gone");
     expect(res.headers.get("location")).toBe("/self-service/login/browser");
