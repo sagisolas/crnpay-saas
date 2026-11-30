@@ -1,3 +1,4 @@
+import { Button } from "@sagisolas/crnpay/ui/button";
 import { useI18n } from "@sagisolas/crnpay/ui/i18n";
 import type { InstanceStatus } from "../instances/instances.js";
 import { Shell } from "./shell.js";
@@ -15,6 +16,11 @@ export function HomePage({ status, previewHtml }: HomePageProps) {
   return (
     <Shell title={t.homeTitle} lang={locale} page="home">
       <main class="home">
+        <form class="home-signout" method="post" action="/logout">
+          <Button variant="secondary" type="submit">
+            {t.signOut}
+          </Button>
+        </form>
         <div class="home-status" id="status" data-state={status.state} role="status">
           <span data-when="deploying">{t.statusDeploying}</span>
           <span data-when="failed">

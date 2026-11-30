@@ -7,12 +7,13 @@ import { resolveLocale } from "@sagisolas/crnpay/ui/locale";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
+import type { Auth } from "./auth/kratos.js";
+import { requireSession, type SessionEnv } from "./auth/session.js";
 import type { Cluster } from "./instances/cluster.js";
 import {
   checkDraft,
   createInstance,
   createSchema,
-  DEV_OWNER_ID,
   findInstance,
   instanceDraft,
   type InstanceSettings,
@@ -21,6 +22,7 @@ import { catalog } from "./setup/catalog.js";
 import { draftSchema, type Draft } from "./setup/draft.js";
 import { renderPreview } from "./setup/preview.js";
 import { HomePage } from "./ui/home-page.js";
+import { LoginPage } from "./ui/login-page.js";
 import { SetupPage } from "./ui/setup-page.js";
 import { stringsFor } from "./ui/strings.js";
 
@@ -37,15 +39,16 @@ const emptyDraft: Draft = {
   apiKeys: { etherscan: false, trongrid: false },
 };
 
+const LOGIN_FLOW_URL = "/self-service/login/browser";
+
 interface AppDeps {
+  auth: Auth;
   cluster: Cluster;
   settings: InstanceSettings;
 }
 
-const owner = DEV_OWNER_ID;
-
-export function createApp({ cluster, settings }: AppDeps) {
-  const app = new Hono();
+export function createApp({ auth, cluster, settings }: AppDeps) {
+  const app = new Hono<SessionEnv>();
   app.use(secureHeaders());
 
   app.get("/health", (c) => c.json({ status: "ok" }));
@@ -65,7 +68,32 @@ export function createApp({ cluster, settings }: AppDeps) {
     }),
   );
 
+  app.get("/login", async (c) => {
+    const flowId = c.req.query("flow");
+    const isError = c.req.query("id") !== undefined;
+    if (!flowId && !isError) {
+      return c.redirect(LOGIN_FLOW_URL);
+    }
+    const flow = flowId ? await auth.loginFlow(flowId, c.req.header("cookie")) : undefined;
+    if (flowId && !flow) {
+      return c.redirect(LOGIN_FLOW_URL);
+    }
+    return c.html(
+      <I18nProvider value={createI18n(resolveLocale(c))}>
+        <LoginPage flow={flow} />
+      </I18nProvider>,
+    );
+  });
+
+  app.post("/logout", async (c) => {
+    const url = await auth.logoutUrl(c.req.header("cookie"));
+    return c.redirect(url ?? "/login", 303);
+  });
+
+  app.use(requireSession(auth));
+
   app.get("/", async (c) => {
+    const owner = c.var.session.identityId;
     const instance = await findInstance(cluster, settings, owner);
     if (!instance) {
       return c.redirect("/setup");
@@ -80,21 +108,26 @@ export function createApp({ cluster, settings }: AppDeps) {
   });
 
   app.get("/status", async (c) => {
+    const owner = c.var.session.identityId;
     const instance = await findInstance(cluster, settings, owner);
     return instance ? c.json(instance.status) : c.json({ error: "no instance" }, 404);
   });
 
   app.get("/setup", async (c) => {
+    const { identityId: owner, name, username } = c.var.session;
     if (await findInstance(cluster, settings, owner)) {
       return c.redirect("/");
     }
     const locale = resolveLocale(c);
-    const previewHtml = await renderPreview(emptyDraft, locale);
+    const draft = { ...emptyDraft, subdomain: username, streamerName: name };
+    const previewHtml = await renderPreview(draft, locale);
     return c.html(
       <I18nProvider value={createI18n(locale)}>
         <SetupPage
           tokens={catalog}
           instanceDomain={settings.instanceDomain}
+          subdomain={username}
+          streamerName={name}
           previewHtml={previewHtml}
         />
       </I18nProvider>,
@@ -106,6 +139,7 @@ export function createApp({ cluster, settings }: AppDeps) {
     if (!parsed.success) {
       return c.json({ error: "invalid draft" }, 400);
     }
+    const owner = c.var.session.identityId;
     const locale = resolveLocale(c);
     const t = stringsFor(locale);
     const { issues } = await checkDraft(cluster, settings, owner, parsed.data, t);
@@ -117,6 +151,7 @@ export function createApp({ cluster, settings }: AppDeps) {
     if (!parsed.success) {
       return c.json({ error: "invalid draft" }, 400);
     }
+    const owner = c.var.session.identityId;
     const t = stringsFor(resolveLocale(c));
     const issues = await createInstance(cluster, settings, owner, parsed.data, t);
     return issues.length > 0 ? c.json({ issues }, 422) : c.json({}, 201);

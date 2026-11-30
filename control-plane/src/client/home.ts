@@ -24,7 +24,7 @@ function show(status: Status): void {
 
 async function poll(): Promise<void> {
   const response = await fetch("/status");
-  if (response.status === 404) {
+  if (response.status === 401 || response.status === 404) {
     window.location.assign("/");
     return;
   }

@@ -46,3 +46,14 @@
 .home-status[data-state="ready"] [data-when="ready"] {
   display: inline-flex;
 }
+
+.home-signout {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+}
+
+.home-signout .button {
+  background: var(--raised);
+}

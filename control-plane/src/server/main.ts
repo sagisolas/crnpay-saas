@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { z } from "zod";
 import { createApp } from "./app.js";
+import { kratosAuth } from "./auth/kratos.js";
 import { defaultKubeConfig, kubeCluster } from "./instances/cluster.js";
 import { parseEnv } from "./platform/env.js";
 import { createLogger } from "./platform/logger.js";
@@ -9,6 +10,7 @@ function main(): void {
   const env = parseEnv(process.env);
   const logger = createLogger(env.LOG_LEVEL);
   const app = createApp({
+    auth: kratosAuth(env.KRATOS_PUBLIC_URL),
     cluster: kubeCluster(defaultKubeConfig()),
     settings: {
       namespacePrefix: env.NAMESPACE_PREFIX,

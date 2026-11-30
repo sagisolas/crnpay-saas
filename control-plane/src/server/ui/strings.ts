@@ -34,6 +34,15 @@ const en = {
   statusDeploying: "Your page is being deployed…",
   statusFailed: "Deployment failed:",
   openPage: "Open live page",
+  loginTitle: "Sign in",
+  continueWith: "Continue with {provider}",
+  email: "Email",
+  password: "Password",
+  signIn: "Sign in",
+  signOut: "Sign out",
+  loginInvalid: "Wrong email or password.",
+  loginFailed: "Sign-in didn’t work. Try again.",
+  tryAgain: "Try again",
 } as const;
 
 export type Strings = Record<keyof typeof en, string>;
@@ -73,6 +82,15 @@ const ru: Strings = {
   statusDeploying: "Страница разворачивается…",
   statusFailed: "Развёртывание не удалось:",
   openPage: "Открыть страницу",
+  loginTitle: "Вход",
+  continueWith: "Продолжить через {provider}",
+  email: "Почта",
+  password: "Пароль",
+  signIn: "Войти",
+  signOut: "Выйти",
+  loginInvalid: "Неверная почта или пароль.",
+  loginFailed: "Не удалось войти. Попробуйте ещё раз.",
+  tryAgain: "Попробовать снова",
 };
 
 const dictionaries: Record<Locale, Strings> = { en, ru };

@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "pnpm build:client && tsx watch --env-file=.env src/server/main.ts | pino-pretty",
     "build": "tsc -p tsconfig.build.json && pnpm build:client",
-    "build:client": "esbuild src/client/setup.ts src/client/home.ts --bundle --minify --format=esm --target=es2022 --outdir=dist/public",
+    "build:client": "esbuild src/client/setup.ts src/client/home.ts src/client/login.ts --bundle --minify --format=esm --target=es2022 --outdir=dist/public",
     "start": "node dist/server/main.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/client/tsconfig.json",
     "lint": "eslint .",

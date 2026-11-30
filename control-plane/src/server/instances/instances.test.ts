@@ -17,7 +17,7 @@ const ZPUB =
   "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
 
 const settings: InstanceSettings = {
-  namespacePrefix: "streamer-",
+  namespacePrefix: "user-",
   chartRef: { name: "crnpay-chart", namespace: "platform" },
   instanceDomain: "crnpay.localhost",
   instanceScheme: "http",
@@ -53,18 +53,18 @@ describe("createInstance", () => {
   it("creates the namespace, secret and release", async () => {
     expect(await createInstance(cluster, settings, OWNER, input(), t)).toEqual([]);
 
-    expect(cluster.namespaces.get("streamer-alice")).toEqual({
+    expect(cluster.namespaces.get("user-alice")).toEqual({
       [OWNER_LABEL]: OWNER,
       "crnpay/control-plane-routed": "true",
       "pod-security.kubernetes.io/enforce": "restricted",
     });
-    const secret = cluster.applied.get("Secret/streamer-alice/crnpay-env");
+    const secret = cluster.applied.get("Secret/user-alice/crnpay-env");
     const data = secret?.["data"] as Record<string, string>;
     expect(decode(data["ETHERSCAN_API_KEY"] ?? "")).toBe("etherscan-key");
     expect(decode(data["ALERT_KEY"] ?? "")).toMatch(/^[0-9a-f]{64}$/);
     expect(data).not.toHaveProperty("TRONGRID_API_KEY");
 
-    const release = cluster.applied.get("HelmRelease/streamer-alice/crnpay");
+    const release = cluster.applied.get("HelmRelease/user-alice/crnpay");
     expect(release?.["spec"]).toMatchObject({
       chartRef: { kind: "OCIRepository", name: "crnpay-chart", namespace: "platform" },
       values: {
@@ -96,7 +96,7 @@ describe("createInstance", () => {
   });
 
   it("reports a subdomain owned by someone else as taken", async () => {
-    cluster.namespaces.set("streamer-alice", { [OWNER_LABEL]: "someone-else" });
+    cluster.namespaces.set("user-alice", { [OWNER_LABEL]: "someone-else" });
 
     const issues = await createInstance(cluster, settings, OWNER, input(), t);
 
@@ -105,14 +105,14 @@ describe("createInstance", () => {
   });
 
   it("continues a create that failed halfway", async () => {
-    cluster.namespaces.set("streamer-alice", { [OWNER_LABEL]: OWNER });
+    cluster.namespaces.set("user-alice", { [OWNER_LABEL]: OWNER });
 
     expect(await createInstance(cluster, settings, OWNER, input(), t)).toEqual([]);
     expect(cluster.applied.size).toBe(2);
   });
 
   it("points a half-created instance at its reserved subdomain", async () => {
-    cluster.namespaces.set("streamer-bob", { [OWNER_LABEL]: OWNER });
+    cluster.namespaces.set("user-bob", { [OWNER_LABEL]: OWNER });
 
     const issues = await createInstance(cluster, settings, OWNER, input(), t);
 
@@ -123,12 +123,12 @@ describe("createInstance", () => {
 
   it("refuses to create over an existing instance", async () => {
     await createInstance(cluster, settings, OWNER, input(), t);
-    const secret = cluster.applied.get("Secret/streamer-alice/crnpay-env");
+    const secret = cluster.applied.get("Secret/user-alice/crnpay-env");
 
     const issues = await createInstance(cluster, settings, OWNER, input(), t);
 
     expect(issues).toEqual([{ field: "general", message: t.instanceExists }]);
-    expect(cluster.applied.get("Secret/streamer-alice/crnpay-env")).toBe(secret);
+    expect(cluster.applied.get("Secret/user-alice/crnpay-env")).toBe(secret);
   });
 });
 
@@ -145,9 +145,9 @@ describe("checkDraft", () => {
   };
 
   it("reports only another owner's namespace as taken", async () => {
-    cluster.namespaces.set("streamer-alice", { [OWNER_LABEL]: "someone-else" });
-    cluster.namespaces.set("streamer-bob", { [OWNER_LABEL]: OWNER });
-    cluster.namespaces.set("streamer-dave", {});
+    cluster.namespaces.set("user-alice", { [OWNER_LABEL]: "someone-else" });
+    cluster.namespaces.set("user-bob", { [OWNER_LABEL]: OWNER });
+    cluster.namespaces.set("user-dave", {});
 
     expect(await taken("alice")).toBe(true);
     expect(await taken("dave")).toBe(true);
@@ -166,7 +166,7 @@ describe("findInstance", () => {
   });
 
   it("is ready with the page url", async () => {
-    cluster.setReleaseConditions("streamer-alice", [{ type: "Ready", status: "True" }]);
+    cluster.setReleaseConditions("user-alice", [{ type: "Ready", status: "True" }]);
 
     expect((await findInstance(cluster, settings, OWNER))?.status).toEqual({
       state: "ready",
@@ -181,7 +181,7 @@ describe("findInstance", () => {
   });
 
   it("reports the failure message", async () => {
-    cluster.setReleaseConditions("streamer-alice", [
+    cluster.setReleaseConditions("user-alice", [
       { type: "Ready", status: "False", message: "install failed" },
     ]);
 

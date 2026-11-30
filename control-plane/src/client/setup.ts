@@ -158,6 +158,11 @@ async function fetchPreview(): Promise<PreviewResponse | undefined> {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(readDraft()),
     });
+    if (response.status === 401) {
+      latestRequest++;
+      window.location.assign("/login");
+      return undefined;
+    }
     return response.ok ? ((await response.json()) as PreviewResponse) : undefined;
   } catch {
     return undefined;
@@ -254,6 +259,10 @@ async function submit(): Promise<void> {
     });
     if (response.ok) {
       window.location.assign("/");
+      return;
+    }
+    if (response.status === 401) {
+      window.location.assign("/login");
       return;
     }
     if (response.status !== 422) {

@@ -12,10 +12,18 @@ import { fill, stringsFor } from "./strings.js";
 interface SetupPageProps {
   tokens: readonly CatalogToken[];
   instanceDomain: string;
+  subdomain: string;
+  streamerName: string;
   previewHtml: string;
 }
 
-export function SetupPage({ tokens, instanceDomain, previewHtml }: SetupPageProps) {
+export function SetupPage({
+  tokens,
+  instanceDomain,
+  subdomain,
+  streamerName,
+  previewHtml,
+}: SetupPageProps) {
   const { locale } = useI18n();
   const t = stringsFor(locale);
   const apiKeys = [
@@ -43,6 +51,7 @@ export function SetupPage({ tokens, instanceDomain, previewHtml }: SetupPageProp
                     class="input input-subdomain"
                     id="subdomain"
                     name="subdomain"
+                    value={subdomain}
                     autocomplete="off"
                     autocapitalize="none"
                     spellcheck={false}
@@ -57,6 +66,7 @@ export function SetupPage({ tokens, instanceDomain, previewHtml }: SetupPageProp
                   class="input"
                   id="streamerName"
                   name="streamerName"
+                  value={streamerName}
                   autocomplete="off"
                   aria-describedby="streamerName-hint streamerName-error"
                 />

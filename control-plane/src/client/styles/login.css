@@ -1,0 +1,24 @@
+.login {
+  display: grid;
+  align-content: center;
+  gap: 24px;
+  max-width: 440px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.login .panel {
+  display: grid;
+  gap: 24px;
+}
+
+.login form {
+  display: grid;
+  gap: 10px;
+}
+
+.login .button-primary {
+  text-align: center;
+  text-decoration: none;
+}

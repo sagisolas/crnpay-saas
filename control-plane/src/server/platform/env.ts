@@ -9,6 +9,7 @@ const envSchema = z.object({
   NAMESPACE_PREFIX: z.string().min(1).default("user-"),
   CHART_REF_NAME: z.string().min(1).default("crnpay-chart"),
   CHART_REF_NAMESPACE: z.string().min(1).default("platform"),
+  KRATOS_PUBLIC_URL: z.url(),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,18 +1,21 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
-import { DEV_OWNER_ID } from "./instances/instances.js";
 import { OWNER_LABEL } from "./instances/manifests.js";
+import { memoryAuth, SESSION_COOKIE, type MemoryAuth } from "./test-support/memory-auth.js";
 import { memoryCluster, type MemoryCluster } from "./test-support/memory-cluster.js";
 
+let auth: MemoryAuth;
 let cluster: MemoryCluster;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
+  auth = memoryAuth();
   cluster = memoryCluster();
   app = createApp({
+    auth,
     cluster,
     settings: {
-      namespacePrefix: "streamer-",
+      namespacePrefix: "user-",
       chartRef: { name: "crnpay-chart", namespace: "platform" },
       instanceDomain: "crnpay.localhost",
       instanceScheme: "http",
@@ -20,10 +23,22 @@ beforeEach(() => {
   });
 });
 
+const request = (
+  path: string,
+  {
+    headers = {},
+    ...init
+  }: Omit<RequestInit, "headers"> & { headers?: Record<string, string> } = {},
+) =>
+  app.request(path, {
+    ...init,
+    headers: { cookie: SESSION_COOKIE, "accept-language": "en", ...headers },
+  });
+
 const postPreview = (body: unknown) =>
-  app.request("/preview", {
+  request("/preview", {
     method: "POST",
-    headers: { "content-type": "application/json", "accept-language": "en" },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
 
@@ -40,13 +55,15 @@ describe("app", () => {
   });
 
   it("renders the setup page with a preview", async () => {
-    const res = await app.request("/setup", { headers: { "accept-language": "en" } });
+    const res = await request("/setup");
     const html = await res.text();
 
     expect(res.status).toBe(200);
     expect(html).toContain('id="setup-form"');
     expect(html).toContain(".crnpay.localhost");
     expect(html).toContain('sandbox="allow-same-origin"');
+    expect(html).toContain('value="Alice"');
+    expect(html).toContain('value="alice"');
   });
 
   it("returns preview html and issues for a draft", async () => {
@@ -68,7 +85,7 @@ describe("app", () => {
   });
 
   it("reports a subdomain taken by someone else", async () => {
-    cluster.namespaces.set("streamer-taken", { [OWNER_LABEL]: "someone-else" });
+    cluster.namespaces.set("user-taken", { [OWNER_LABEL]: "someone-else" });
 
     const res = await postPreview({
       subdomain: "taken",
@@ -82,12 +99,12 @@ describe("app", () => {
   });
 
   it("redirects home to setup without an instance", async () => {
-    const res = await app.request("/");
+    const res = await request("/");
     expect(res.headers.get("location")).toBe("/setup");
   });
 
   it("creates an instance and shows it on home", async () => {
-    const create = await app.request("/instances", {
+    const create = await request("/instances", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -104,12 +121,68 @@ describe("app", () => {
       }),
     });
     expect(create.status).toBe(201);
-    expect(cluster.namespaces.get("streamer-mine")?.[OWNER_LABEL]).toBe(DEV_OWNER_ID);
+    expect(cluster.namespaces.get("user-mine")?.[OWNER_LABEL]).toBe(auth.signedIn.identityId);
 
-    const home = await app.request("/", { headers: { "accept-language": "en" } });
+    const home = await request("/");
     expect(await home.text()).toContain('data-state="deploying"');
-    expect((await app.request("/setup")).headers.get("location")).toBe("/");
-    expect(await (await app.request("/status")).json()).toEqual({ state: "deploying" });
+    expect((await request("/setup")).headers.get("location")).toBe("/");
+    expect(await (await request("/status")).json()).toEqual({ state: "deploying" });
+  });
+
+  it("sends a signed-out page request to login", async () => {
+    const res = await app.request("/", { headers: { accept: "text/html" } });
+    expect(res.headers.get("location")).toBe("/login");
+  });
+
+  it("rejects a signed-out api request", async () => {
+    const res = await app.request("/status");
+    expect(res.status).toBe(401);
+  });
+
+  it("starts a login flow", async () => {
+    const res = await app.request("/login");
+    expect(res.headers.get("location")).toBe("/self-service/login/browser");
+  });
+
+  it("restarts an unknown login flow", async () => {
+    const res = await app.request("/login?flow=gone");
+    expect(res.headers.get("location")).toBe("/self-service/login/browser");
+  });
+
+  it("renders a login flow", async () => {
+    auth.flows.set("f1", {
+      action: "/self-service/login?flow=f1",
+      csrfToken: "csrf",
+      password: { identifier: "a@b.c" },
+      providers: ["github"],
+      messages: [{ id: 4000006, text: "invalid" }],
+    });
+
+    const html = await (
+      await app.request("/login?flow=f1", { headers: { "accept-language": "en" } })
+    ).text();
+
+    expect(html).toContain('action="/self-service/login?flow=f1"');
+    expect(html).toContain('value="csrf"');
+    expect(html).toContain("Continue with GitHub");
+    expect(html).toContain('value="a@b.c"');
+    expect(html).toContain("Wrong email or password.");
+  });
+
+  it("shows a sign-in error", async () => {
+    const res = await app.request("/login?id=err", { headers: { "accept-language": "en" } });
+    expect(await res.text()).toContain("Sign-in didn’t work.");
+  });
+
+  it("sends a signed-out sign-out to login", async () => {
+    const res = await app.request("/logout", { method: "POST" });
+    expect(res.headers.get("location")).toBe("/login");
+  });
+
+  it("signs out through kratos", async () => {
+    const res = await request("/logout", { method: "POST" });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/self-service/logout?token=t");
   });
 
   it("rejects a malformed draft", async () => {
