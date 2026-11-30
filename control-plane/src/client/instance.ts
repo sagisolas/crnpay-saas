@@ -1,4 +1,4 @@
-import "./styles/setup.css";
+import "./styles/instance.css";
 
 interface Issue {
   field: string;
@@ -10,11 +10,19 @@ interface PreviewResponse {
   issues: Issue[];
 }
 
+type Status =
+  { state: "deploying" } | { state: "ready"; url: string } | { state: "failed"; message: string };
+
 const PREVIEW_DELAY_MS = 300;
 const PREVIEW_WIDTH = 1280;
 const SUFFIX_GAP_PX = 24;
+const STATUS_POLL_MS = 3000;
+const STATUS_TONES = { deploying: "caution", ready: "final", failed: "error" } as const;
+const COPIED_MS = 2000;
 
-const form = document.querySelector<HTMLFormElement>("#setup-form");
+const form = document.querySelector<HTMLFormElement>("#instance-form");
+const isUpdate = form?.dataset["mode"] === "update";
+const statusBanner = document.querySelector<HTMLElement>("#status");
 const preview = document.querySelector<HTMLIFrameElement>("#preview");
 const frame = document.querySelector<HTMLElement>(".preview-frame");
 const formError = document.querySelector<HTMLElement>("#form-error");
@@ -26,6 +34,11 @@ let latestRequest = 0;
 
 const inputValue = (selector: string): string =>
   form?.querySelector<HTMLInputElement>(selector)?.value ?? "";
+
+const apiKeyPresent = (selector: string): boolean => {
+  const input = form?.querySelector<HTMLInputElement>(selector);
+  return (input?.value.trim() ?? "") !== "" || input?.hasAttribute("data-saved") === true;
+};
 
 const checkedTokens = (): HTMLInputElement[] =>
   Array.from(form?.querySelectorAll<HTMLInputElement>('input[name="tokens"]:checked') ?? []);
@@ -50,8 +63,8 @@ function readDraft() {
   return {
     ...draft,
     apiKeys: {
-      etherscan: apiKeys.etherscan.trim() !== "",
-      trongrid: apiKeys.trongrid.trim() !== "",
+      etherscan: apiKeys.etherscan.trim() !== "" || apiKeyPresent("#etherscanKey"),
+      trongrid: apiKeys.trongrid.trim() !== "" || apiKeyPresent("#trongridKey"),
     },
   };
 }
@@ -246,19 +259,39 @@ form?.querySelector<HTMLElement>('[role="tablist"]')?.addEventListener("click", 
   }
 });
 form?.querySelector<HTMLElement>('[role="tablist"]')?.addEventListener("keydown", onTabKey);
+function confirmed(dialog: HTMLDialogElement | null): Promise<boolean> {
+  if (!dialog) {
+    return Promise.resolve(true);
+  }
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      "close",
+      () => {
+        resolve(dialog.returnValue === "confirm");
+      },
+      { once: true },
+    );
+  });
+}
+
 async function submit(): Promise<void> {
+  if (isUpdate && !(await confirmed(document.querySelector("#apply-dialog")))) {
+    return;
+  }
   const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (button) {
     button.disabled = true;
   }
   try {
-    const response = await fetch("/instances", {
-      method: "POST",
+    const response = await fetch(isUpdate ? "/instance" : "/instances", {
+      method: isUpdate ? "PUT" : "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(readForm()),
     });
     if (response.ok) {
-      window.location.assign("/");
+      window.location.replace("/");
       return;
     }
     if (response.status === 401) {
@@ -280,6 +313,89 @@ async function submit(): Promise<void> {
     }
   }
 }
+
+function showStatus(status: Status): void {
+  if (!statusBanner) {
+    return;
+  }
+  statusBanner.dataset["state"] = status.state;
+  statusBanner.className = `banner banner-${STATUS_TONES[status.state]}`;
+  const message = statusBanner.querySelector<HTMLElement>("#status-message");
+  if (status.state === "failed" && message) {
+    message.textContent = status.message;
+  }
+}
+
+async function pollStatus(): Promise<void> {
+  const response = await fetch("/status");
+  if (response.status === 401 || response.status === 404) {
+    window.location.assign("/");
+    return;
+  }
+  if (response.ok) {
+    showStatus((await response.json()) as Status);
+  }
+}
+
+function scheduleStatus(): void {
+  if (!statusBanner || statusBanner.dataset["state"] === "ready") {
+    return;
+  }
+  setTimeout(() => {
+    pollStatus()
+      .catch((error: unknown) => {
+        console.warn("status check failed", error);
+      })
+      .finally(scheduleStatus);
+  }, STATUS_POLL_MS);
+}
+
+async function copyAlertLink(button: HTMLButtonElement): Promise<void> {
+  const link = document.querySelector<HTMLAnchorElement>("#alert-url");
+  if (!link) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(link.href);
+  } catch {
+    showRequestFailed();
+    return;
+  }
+  const label = button.textContent;
+  button.textContent = button.dataset["copied"] ?? label;
+  setTimeout(() => {
+    button.textContent = label;
+  }, COPIED_MS);
+}
+
+async function regenerateAlertKey(): Promise<void> {
+  if (!(await confirmed(document.querySelector("#regenerate-dialog")))) {
+    return;
+  }
+  try {
+    const response = await fetch("/instance/alert-key", { method: "POST" });
+    if (response.status === 401) {
+      window.location.assign("/login");
+      return;
+    }
+    if (!response.ok) {
+      showRequestFailed();
+      return;
+    }
+    window.location.reload();
+  } catch {
+    showRequestFailed();
+  }
+}
+
+const copyButton = document.querySelector<HTMLButtonElement>("#copy-alert");
+copyButton?.addEventListener("click", () => {
+  void copyAlertLink(copyButton);
+});
+document.querySelector("#regenerate-alert")?.addEventListener("click", () => {
+  void regenerateAlertKey();
+});
+scheduleStatus();
 
 form?.addEventListener("submit", (event) => {
   event.preventDefault();

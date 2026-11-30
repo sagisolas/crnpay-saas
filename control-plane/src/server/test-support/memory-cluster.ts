@@ -1,5 +1,5 @@
 import type { Cluster, Condition, HelmRelease } from "../instances/cluster.js";
-import { OWNER_LABEL, RELEASE_NAME, type Manifest } from "../instances/manifests.js";
+import { OWNER_LABEL, RELEASE_NAME, SECRET_NAME, type Manifest } from "../instances/manifests.js";
 
 export interface MemoryCluster extends Cluster {
   namespaces: Map<string, Record<string, string>>;
@@ -51,6 +51,19 @@ export function memoryCluster(): MemoryCluster {
         status: { observedGeneration: 1, conditions: conditions.get(namespace) ?? [] },
       };
       return Promise.resolve(release);
+    },
+    readSecret(namespace) {
+      const data = applied.get(`Secret/${namespace}/${SECRET_NAME}`)?.["data"] as
+        Record<string, string> | undefined;
+      return Promise.resolve(
+        data &&
+          Object.fromEntries(
+            Object.entries(data).map(([key, value]) => [
+              key,
+              Buffer.from(value, "base64").toString(),
+            ]),
+          ),
+      );
     },
   };
 }

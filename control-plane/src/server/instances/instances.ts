@@ -40,9 +40,20 @@ export type CreateInput = z.infer<typeof createSchema>;
 export type InstanceStatus =
   { state: "deploying" } | { state: "ready"; url: string } | { state: "failed"; message: string };
 
-interface Instance {
+export interface Instance {
+  subdomain: string;
   values: InstanceValues;
   status: InstanceStatus;
+  url: string;
+  alertKey: string;
+  savedKeys: Record<ApiKey, boolean>;
+}
+
+interface OwnedInstance {
+  namespace: string;
+  values: InstanceValues;
+  release: HelmRelease;
+  env: Record<string, string>;
 }
 
 const ENV_NAMES: Readonly<Record<ApiKey, string>> = {
@@ -61,16 +72,44 @@ async function apiKeyIssues(
     .map((key) => ({ field: apiKeyFieldId(key), message: t.apiKeyRejected }));
 }
 
+const newAlertKey = (): string => randomBytes(32).toString("hex");
+
+const trimmedKeys = (input: CreateInput): Record<ApiKey, string> => ({
+  etherscan: input.apiKeys.etherscan.trim(),
+  trongrid: input.apiKeys.trongrid.trim(),
+});
+
+const savedKeys = (env: Readonly<Record<string, string>>): Record<ApiKey, boolean> => ({
+  etherscan: ENV_NAMES.etherscan in env,
+  trongrid: ENV_NAMES.trongrid in env,
+});
+
 function secretEnv(
+  base: Readonly<Record<string, string>>,
   keys: readonly ApiKey[],
   values: Record<ApiKey, string>,
 ): Record<string, string> {
   const env = {
-    ALERT_KEY: randomBytes(32).toString("hex"),
+    ...base,
     ...Object.fromEntries(keys.map((key) => [ENV_NAMES[key], values[key]])),
   };
   parseEnv(env);
   return env;
+}
+
+async function ownedInstance(cluster: Cluster, owner: string): Promise<OwnedInstance | undefined> {
+  const namespace = await cluster.ownedNamespace(owner);
+  if (!namespace) {
+    return undefined;
+  }
+  const [release, env] = await Promise.all([
+    cluster.readHelmRelease(namespace),
+    cluster.readSecret(namespace),
+  ]);
+  if (!release) {
+    return undefined;
+  }
+  return { namespace, release, values: valuesSchema.parse(release.spec?.values), env: env ?? {} };
 }
 
 async function subdomainTaken(
@@ -105,10 +144,7 @@ export async function createInstance(
   input: CreateInput,
   t: Strings,
 ): Promise<Issue[]> {
-  const keyValues = {
-    etherscan: input.apiKeys.etherscan.trim(),
-    trongrid: input.apiKeys.trongrid.trim(),
-  };
+  const keyValues = trimmedKeys(input);
   const draft: Draft = {
     ...input,
     apiKeys: { etherscan: keyValues.etherscan !== "", trongrid: keyValues.trongrid !== "" },
@@ -135,7 +171,9 @@ export async function createInstance(
   if (created === "exists" && (await cluster.namespaceOwner(namespace)) !== owner) {
     return [{ field: "subdomain", message: t.subdomainTaken }];
   }
-  await cluster.apply(secretManifest(namespace, secretEnv(keys, keyValues)));
+  await cluster.apply(
+    secretManifest(namespace, secretEnv({ ALERT_KEY: newAlertKey() }, keys, keyValues)),
+  );
   await cluster.apply(
     helmReleaseManifest(namespace, settings.chartRef, {
       hostname: `${draft.subdomain}.${settings.instanceDomain}`,
@@ -167,31 +205,101 @@ function releaseStatus(release: HelmRelease, url: string): InstanceStatus {
   return { state: "ready", url };
 }
 
+export async function updateInstance(
+  cluster: Cluster,
+  settings: InstanceSettings,
+  owner: string,
+  input: CreateInput,
+  t: Strings,
+): Promise<Issue[]> {
+  const owned = await ownedInstance(cluster, owner);
+  if (!owned) {
+    return [{ field: "general", message: t.instanceMissing }];
+  }
+  const keyValues = trimmedKeys(input);
+  const saved = savedKeys(owned.env);
+  const draft: Draft = {
+    ...input,
+    subdomain: owned.namespace.slice(settings.namespacePrefix.length),
+    apiKeys: {
+      etherscan: keyValues.etherscan !== "" || saved.etherscan,
+      trongrid: keyValues.trongrid !== "" || saved.trongrid,
+    },
+  };
+  const { config, issues } = validateDraft(draft, t);
+  if (!config) {
+    return issues;
+  }
+  const newKeys = neededApiKeys(draft).filter((key) => keyValues[key] !== "");
+  const keyIssues = await apiKeyIssues(newKeys, keyValues, t);
+  if (keyIssues.length > 0) {
+    return keyIssues;
+  }
+  if (newKeys.length > 0) {
+    await cluster.apply(
+      secretManifest(
+        owned.namespace,
+        secretEnv({ ALERT_KEY: newAlertKey(), ...owned.env }, newKeys, keyValues),
+      ),
+    );
+  }
+  await cluster.apply(
+    helmReleaseManifest(owned.namespace, settings.chartRef, {
+      hostname: owned.values.hostname,
+      ...draftOverrides(draft),
+      secretRevision: owned.values.secretRevision + (newKeys.length > 0 ? 1 : 0),
+    }),
+  );
+  return [];
+}
+
+export async function regenerateAlertKey(
+  cluster: Cluster,
+  settings: InstanceSettings,
+  owner: string,
+): Promise<boolean> {
+  const owned = await ownedInstance(cluster, owner);
+  if (!owned) {
+    return false;
+  }
+  await cluster.apply(secretManifest(owned.namespace, { ...owned.env, ALERT_KEY: newAlertKey() }));
+  await cluster.apply(
+    helmReleaseManifest(owned.namespace, settings.chartRef, {
+      ...owned.values,
+      secretRevision: owned.values.secretRevision + 1,
+    }),
+  );
+  return true;
+}
+
 export async function findInstance(
   cluster: Cluster,
   settings: InstanceSettings,
   owner: string,
 ): Promise<Instance | undefined> {
-  const namespace = await cluster.ownedNamespace(owner);
-  const release = namespace ? await cluster.readHelmRelease(namespace) : undefined;
-  if (!release) {
+  const owned = await ownedInstance(cluster, owner);
+  if (!owned) {
     return undefined;
   }
-  const values = valuesSchema.parse(release.spec?.values);
+  const url = instanceUrl(settings, owned.values.hostname);
   return {
-    values,
-    status: releaseStatus(release, instanceUrl(settings, values.hostname)),
+    subdomain: owned.namespace.slice(settings.namespacePrefix.length),
+    values: owned.values,
+    status: releaseStatus(owned.release, url),
+    url,
+    alertKey: owned.env["ALERT_KEY"] ?? "",
+    savedKeys: savedKeys(owned.env),
   };
 }
 
-export function instanceDraft(values: InstanceValues): Draft {
+export function instanceDraft(instance: Instance): Draft {
   return {
-    subdomain: "",
-    streamerName: values.streamerName,
-    tokens: values.tokens.map((token) => ({
+    subdomain: instance.subdomain,
+    streamerName: instance.values.streamerName,
+    tokens: instance.values.tokens.map((token) => ({
       id: token.id,
       value: token.address ?? token.zpub ?? "",
     })),
-    apiKeys: { etherscan: true, trongrid: true },
+    apiKeys: instance.savedKeys,
   };
 }

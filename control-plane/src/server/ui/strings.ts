@@ -33,7 +33,7 @@ const en = {
   homeTitle: "Your donation page",
   statusDeploying: "Your page is being deployed…",
   statusFailed: "Deployment failed:",
-  openPage: "Open live page",
+  openPage: "Open",
   loginTitle: "Sign in",
   continueWith: "Continue with {provider}",
   email: "Email",
@@ -43,6 +43,25 @@ const en = {
   loginInvalid: "Wrong email or password.",
   loginFailed: "Sign-in didn’t work. Try again.",
   tryAgain: "Try again",
+  settingsTagline: "Change how your page looks and where donations arrive.",
+  apply: "Apply changes",
+  applyConfirm: "Apply these changes to your live page? It will restart if an API key changed.",
+  cancel: "Cancel",
+  statusReady: "Your page is live.",
+  confirmApply: "Apply",
+  confirmRegenerate: "Regenerate",
+  donationPage: "Donation page",
+  donationPageHint: "Share this link with viewers. Test mode adds a fake Test Token to try alerts.",
+  openTestMode: "Test mode",
+  alertPage: "Alert page for OBS",
+  alertPageHint: "Add it as a browser source in OBS. Anyone with this link sees your alerts.",
+  copy: "Copy",
+  copied: "Copied",
+  regenerate: "Regenerate",
+  regenerateConfirm:
+    "Generate a new key? The current Alert page and test mode links stop working, so update OBS afterwards.",
+  apiKeySavedHint: "A key is saved. Type a new one to replace it, or leave empty to keep it.",
+  instanceMissing: "Your page wasn’t found. Reload and try again.",
 } as const;
 
 export type Strings = Record<keyof typeof en, string>;
@@ -81,7 +100,7 @@ const ru: Strings = {
   homeTitle: "Ваша страница донатов",
   statusDeploying: "Страница разворачивается…",
   statusFailed: "Развёртывание не удалось:",
-  openPage: "Открыть страницу",
+  openPage: "Открыть",
   loginTitle: "Вход",
   continueWith: "Продолжить через {provider}",
   email: "Почта",
@@ -91,6 +110,27 @@ const ru: Strings = {
   loginInvalid: "Неверная почта или пароль.",
   loginFailed: "Не удалось войти. Попробуйте ещё раз.",
   tryAgain: "Попробовать снова",
+  settingsTagline: "Измените вид страницы и куда приходят донаты.",
+  apply: "Применить изменения",
+  applyConfirm: "Применить изменения к живой странице? Если сменился API-ключ, она перезапустится.",
+  cancel: "Отмена",
+  statusReady: "Страница работает.",
+  confirmApply: "Применить",
+  confirmRegenerate: "Сменить",
+  donationPage: "Страница донатов",
+  donationPageHint:
+    "Поделитесь ссылкой со зрителями. Тестовый режим добавляет фейковый Test Token для проверки алертов.",
+  openTestMode: "Тест",
+  alertPage: "Страница алертов для OBS",
+  alertPageHint:
+    "Добавьте её в OBS как источник «Браузер». Любой, у кого есть ссылка, видит ваши алерты.",
+  copy: "Копировать",
+  copied: "Скопировано",
+  regenerate: "Сменить",
+  regenerateConfirm:
+    "Сгенерировать новый ключ? Текущие ссылки на алерты и тестовый режим перестанут работать — обновите их в OBS.",
+  apiKeySavedHint: "Ключ сохранён. Введите новый, чтобы заменить, или оставьте поле пустым.",
+  instanceMissing: "Страница не найдена. Обновите и попробуйте снова.",
 };
 
 const dictionaries: Record<Locale, Strings> = { en, ru };

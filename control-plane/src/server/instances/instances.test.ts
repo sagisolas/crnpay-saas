@@ -5,6 +5,8 @@ import {
   checkDraft,
   createInstance,
   findInstance,
+  regenerateAlertKey,
+  updateInstance,
   type CreateInput,
   type InstanceSettings,
 } from "./instances.js";
@@ -193,5 +195,98 @@ describe("findInstance", () => {
 
   it("is undefined for another owner", async () => {
     expect(await findInstance(cluster, settings, "someone-else")).toBeUndefined();
+  });
+});
+
+describe("updateInstance", () => {
+  const secretData = () =>
+    cluster.applied.get("Secret/user-alice/crnpay-env")?.["data"] as Record<string, string>;
+  const releaseValues = () =>
+    (cluster.applied.get("HelmRelease/user-alice/crnpay")?.["spec"] as { values: unknown }).values;
+
+  beforeEach(async () => {
+    await createInstance(cluster, settings, OWNER, input(), t);
+    fetchMock.mockClear();
+  });
+
+  it("applies new values and keeps the saved keys", async () => {
+    const secret = secretData();
+
+    const issues = await updateInstance(
+      cluster,
+      settings,
+      OWNER,
+      input({
+        subdomain: "ignored",
+        streamerName: "Alice TV",
+        apiKeys: { etherscan: "", trongrid: "" },
+      }),
+      t,
+    );
+
+    expect(issues).toEqual([]);
+    expect(secretData()).toBe(secret);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(releaseValues()).toMatchObject({
+      hostname: "alice.crnpay.localhost",
+      streamerName: "Alice TV",
+      secretRevision: 1,
+    });
+  });
+
+  it("replaces a key and bumps the secret revision", async () => {
+    const alertKey = decode(secretData()["ALERT_KEY"] ?? "");
+
+    await updateInstance(
+      cluster,
+      settings,
+      OWNER,
+      input({ apiKeys: { etherscan: "new-key", trongrid: "" } }),
+      t,
+    );
+
+    expect(decode(secretData()["ETHERSCAN_API_KEY"] ?? "")).toBe("new-key");
+    expect(decode(secretData()["ALERT_KEY"] ?? "")).toBe(alertKey);
+    expect(releaseValues()).toMatchObject({ secretRevision: 2 });
+  });
+
+  it("requires a key that was never saved", async () => {
+    const issues = await updateInstance(
+      cluster,
+      settings,
+      OWNER,
+      input({
+        tokens: [{ id: "usdt-tron", value: "TQrY8tryqsYVCYS3MFbtffiPp2ccyn4STm" }],
+        apiKeys: { etherscan: "", trongrid: "" },
+      }),
+      t,
+    );
+
+    expect(issues.map((issue) => issue.field)).toContain("trongridKey");
+  });
+
+  it("reports a missing instance", async () => {
+    expect(await updateInstance(cluster, settings, "someone-else", input(), t)).toEqual([
+      { field: "general", message: t.instanceMissing },
+    ]);
+  });
+});
+
+describe("regenerateAlertKey", () => {
+  it("rewrites the alert key and bumps the secret revision", async () => {
+    await createInstance(cluster, settings, OWNER, input(), t);
+    const before = (await findInstance(cluster, settings, OWNER))?.alertKey;
+
+    expect(await regenerateAlertKey(cluster, settings, OWNER)).toBe(true);
+
+    const after = await findInstance(cluster, settings, OWNER);
+    expect(after?.alertKey).toMatch(/^[0-9a-f]{64}$/);
+    expect(after?.alertKey).not.toBe(before);
+    expect(after?.values.secretRevision).toBe(2);
+    expect(after?.savedKeys).toEqual({ etherscan: true, trongrid: false });
+  });
+
+  it("does nothing without an instance", async () => {
+    expect(await regenerateAlertKey(cluster, settings, OWNER)).toBe(false);
   });
 });

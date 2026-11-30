@@ -17,13 +17,14 @@ import {
   findInstance,
   instanceDraft,
   type InstanceSettings,
+  regenerateAlertKey,
+  updateInstance,
 } from "./instances/instances.js";
 import { catalog } from "./setup/catalog.js";
 import { draftSchema, type Draft } from "./setup/draft.js";
 import { renderPreview } from "./setup/preview.js";
-import { HomePage } from "./ui/home-page.js";
 import { LoginPage } from "./ui/login-page.js";
-import { SetupPage } from "./ui/setup-page.js";
+import { InstancePage } from "./ui/instance-page.js";
 import { stringsFor } from "./ui/strings.js";
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -94,16 +95,22 @@ export function createApp({ auth, cluster, settings }: AppDeps) {
   app.use(requireSession(auth));
 
   app.get("/", async (c) => {
-    const owner = c.var.session.identityId;
+    const { identityId: owner, name, username } = c.var.session;
     const instance = await findInstance(cluster, settings, owner);
-    if (!instance) {
-      return c.redirect("/setup");
-    }
+    const draft = instance
+      ? instanceDraft(instance)
+      : { ...emptyDraft, subdomain: username, streamerName: name };
     const locale = resolveLocale(c);
-    const previewHtml = await renderPreview(instanceDraft(instance.values), locale);
+    const previewHtml = await renderPreview(draft, locale);
     return c.html(
       <I18nProvider value={createI18n(locale)}>
-        <HomePage status={instance.status} previewHtml={previewHtml} />
+        <InstancePage
+          tokens={catalog}
+          instanceDomain={settings.instanceDomain}
+          draft={draft}
+          instance={instance}
+          previewHtml={previewHtml}
+        />
       </I18nProvider>,
     );
   });
@@ -112,27 +119,6 @@ export function createApp({ auth, cluster, settings }: AppDeps) {
     const owner = c.var.session.identityId;
     const instance = await findInstance(cluster, settings, owner);
     return instance ? c.json(instance.status) : c.json({ error: "no instance" }, 404);
-  });
-
-  app.get("/setup", async (c) => {
-    const { identityId: owner, name, username } = c.var.session;
-    if (await findInstance(cluster, settings, owner)) {
-      return c.redirect("/");
-    }
-    const locale = resolveLocale(c);
-    const draft = { ...emptyDraft, subdomain: username, streamerName: name };
-    const previewHtml = await renderPreview(draft, locale);
-    return c.html(
-      <I18nProvider value={createI18n(locale)}>
-        <SetupPage
-          tokens={catalog}
-          instanceDomain={settings.instanceDomain}
-          subdomain={username}
-          streamerName={name}
-          previewHtml={previewHtml}
-        />
-      </I18nProvider>,
-    );
   });
 
   app.post("/preview", bodyLimit({ maxSize: MAX_BODY_BYTES }), async (c) => {
@@ -156,6 +142,23 @@ export function createApp({ auth, cluster, settings }: AppDeps) {
     const t = stringsFor(resolveLocale(c));
     const issues = await createInstance(cluster, settings, owner, parsed.data, t);
     return issues.length > 0 ? c.json({ issues }, 422) : c.json({}, 201);
+  });
+
+  app.put("/instance", bodyLimit({ maxSize: MAX_BODY_BYTES }), async (c) => {
+    const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: "invalid draft" }, 400);
+    }
+    const owner = c.var.session.identityId;
+    const t = stringsFor(resolveLocale(c));
+    const issues = await updateInstance(cluster, settings, owner, parsed.data, t);
+    return issues.length > 0 ? c.json({ issues }, 422) : c.json({});
+  });
+
+  app.post("/instance/alert-key", async (c) => {
+    const owner = c.var.session.identityId;
+    const regenerated = await regenerateAlertKey(cluster, settings, owner);
+    return regenerated ? c.json({}) : c.json({ error: "no instance" }, 404);
   });
 
   return app;

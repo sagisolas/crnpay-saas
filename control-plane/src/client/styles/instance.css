@@ -1,4 +1,4 @@
-.setup {
+.instance {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -9,11 +9,16 @@
   padding: 16px;
 }
 
-.setup .streamer {
+.instance .topbar {
+  flex-wrap: wrap;
+}
+
+.instance .streamer {
+  flex: 1 1 18rem;
   min-width: 0;
 }
 
-.setup .streamer h1 {
+.instance .streamer h1 {
   font-size: clamp(1.5rem, 8vw, var(--step-3));
   overflow-wrap: break-word;
 }
@@ -23,12 +28,20 @@
   padding-right: 45%;
 }
 
-.input-mono {
-  font: 500 var(--step--1) / 1.6 var(--mono);
+.input-subdomain:disabled,
+.input-subdomain:disabled:hover {
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--ink-faint);
+  cursor: not-allowed;
 }
 
-.setup .button {
-  width: 100%;
+.input-subdomain:disabled + .unit {
+  color: var(--ink-faint);
+}
+
+.input-mono {
+  font: 500 var(--step--1) / 1.6 var(--mono);
 }
 
 .preview-frame {
@@ -54,7 +67,7 @@
 }
 
 @media (min-width: 900px) {
-  .setup {
+  .instance {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
     gap: 24px 48px;
@@ -67,13 +80,13 @@
   }
 }
 
-#setup-form,
+#instance-form,
 #tokens {
   container-type: inline-size;
 }
 
 @container (min-width: 520px) {
-  .setup-row {
+  .instance-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
@@ -216,15 +229,125 @@
   }
 }
 
-.setup .hint {
+.instance .hint {
   flex-direction: column;
   gap: 2px;
 }
 
-.setup .field:has(.error:not(:empty)) .hint > :first-child {
+.instance .field:has(.error:not(:empty)) .hint > :first-child {
   display: block;
 }
 
 #form-error {
   margin-bottom: 14px;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.banner-final {
+  border-color: var(--final);
+  background: var(--final-bg);
+}
+
+#status [data-when] {
+  display: none;
+}
+
+#status[data-state="deploying"] [data-when="deploying"],
+#status[data-state="failed"] [data-when="failed"],
+#status[data-state="ready"] [data-when="ready"] {
+  display: inline;
+}
+
+.link-block {
+  margin-top: 16px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-frame);
+  padding: 14px;
+}
+
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.link-url {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font: 500 var(--step--1) / 1.45 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-row .button {
+  flex: none;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.link-row a.button {
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+}
+
+.link-row a.button:hover {
+  color: var(--paper);
+}
+
+.link-block .hint {
+  margin-top: 8px;
+}
+
+.confirm-dialog {
+  max-width: min(420px, calc(100% - 32px));
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-frame);
+  padding: 20px;
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.confirm-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.confirm-dialog p {
+  margin: 0 0 16px;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@container (min-width: 520px) {
+  .form-actions:has(#status) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 0;
+  width: 36px;
+  height: 34.5px;
+  padding: 0;
 }

@@ -5,7 +5,7 @@ import {
   PatchStrategy,
   type KubernetesObject,
 } from "@kubernetes/client-node";
-import { OWNER_LABEL, RELEASE_NAME, type Manifest } from "./manifests.js";
+import { OWNER_LABEL, RELEASE_NAME, SECRET_NAME, type Manifest } from "./manifests.js";
 
 const FIELD_MANAGER = "crnpay-control-plane";
 
@@ -27,6 +27,7 @@ export interface Cluster {
   createNamespace(manifest: Manifest): Promise<"created" | "exists">;
   apply(manifest: Manifest): Promise<void>;
   readHelmRelease(namespace: string): Promise<HelmRelease | undefined>;
+  readSecret(namespace: string): Promise<Record<string, string> | undefined>;
 }
 
 const isStatus = (error: unknown, code: number): boolean =>
@@ -94,6 +95,24 @@ export function kubeCluster(config: KubeConfig): Cluster {
           kind: "HelmRelease",
           metadata: { name: RELEASE_NAME, namespace },
         }),
+      );
+    },
+    async readSecret(namespace) {
+      const secret = await orUndefined(
+        api.read<KubernetesObject & { data?: Record<string, string> }>({
+          apiVersion: "v1",
+          kind: "Secret",
+          metadata: { name: SECRET_NAME, namespace },
+        }),
+      );
+      return (
+        secret &&
+        Object.fromEntries(
+          Object.entries(secret.data ?? {}).map(([key, value]) => [
+            key,
+            Buffer.from(value, "base64").toString(),
+          ]),
+        )
       );
     },
   };

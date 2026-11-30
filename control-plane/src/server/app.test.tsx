@@ -54,12 +54,13 @@ describe("app", () => {
     expect(res.headers.get("content-type")).toContain("text/css");
   });
 
-  it("renders the setup page with a preview", async () => {
-    const res = await request("/setup");
+  it("renders the page in setup mode without an instance", async () => {
+    const res = await request("/");
     const html = await res.text();
 
     expect(res.status).toBe(200);
-    expect(html).toContain('id="setup-form"');
+    expect(html).toContain('data-mode="create"');
+    expect(html).not.toContain('id="alert-url"');
     expect(html).toContain(".crnpay.localhost");
     expect(html).toContain('sandbox="allow-same-origin"');
     expect(html).toContain('value="Alice"');
@@ -98,12 +99,7 @@ describe("app", () => {
     expect(body.issues.map((issue) => issue.field)).toEqual(["subdomain", "tokens"]);
   });
 
-  it("redirects home to setup without an instance", async () => {
-    const res = await request("/");
-    expect(res.headers.get("location")).toBe("/setup");
-  });
-
-  it("creates an instance and shows it on home", async () => {
+  it("creates an instance and switches the page to settings mode", async () => {
     const create = await request("/instances", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -123,10 +119,46 @@ describe("app", () => {
     expect(create.status).toBe(201);
     expect(cluster.namespaces.get("user-mine")?.[OWNER_LABEL]).toBe(auth.signedIn.identityId);
 
-    const home = await request("/");
-    expect(await home.text()).toContain('data-state="deploying"');
-    expect((await request("/setup")).headers.get("location")).toBe("/");
+    const html = await (await request("/")).text();
+    expect(html).toContain('data-mode="update"');
+    expect(html).toContain('data-state="deploying"');
+    expect(html).toMatch(/id="subdomain" name="subdomain" value="mine" disabled/);
+    expect(html).toMatch(/alerts\?key=[0-9a-f]{64}/);
     expect(await (await request("/status")).json()).toEqual({ state: "deploying" });
+
+    const update = await request("/instance", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        subdomain: "mine",
+        streamerName: "Me again",
+        tokens: [],
+        apiKeys: { etherscan: "", trongrid: "" },
+      }),
+    });
+    expect(update.status).toBe(422);
+
+    const valid = await request("/instance", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        subdomain: "ignored",
+        streamerName: "Me again",
+        tokens: [
+          {
+            id: "btc",
+            value:
+              "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs",
+          },
+        ],
+        apiKeys: { etherscan: "", trongrid: "" },
+      }),
+    });
+    expect(valid.status).toBe(200);
+    expect(await (await request("/")).text()).toContain('value="Me again"');
+
+    const regenerate = await request("/instance/alert-key", { method: "POST" });
+    expect(regenerate.status).toBe(200);
   });
 
   it("sends a signed-out page request to login", async () => {
