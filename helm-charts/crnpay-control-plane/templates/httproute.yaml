@@ -1,0 +1,32 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    {{- include "crnpay.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Chart.Name }}
+      namespace: {{ .Release.Namespace }}
+      kind: Gateway
+
+  hostnames:
+    - {{ .Values.domain }}
+
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /self-service
+        - path:
+            type: PathPrefix
+            value: /sessions
+      backendRefs:
+        - name: kratos-public
+          namespace: {{ .Release.Namespace }}
+          port: 80
+
+    - backendRefs:
+        - name: {{ .Chart.Name }}
+          namespace: {{ .Release.Namespace }}
+          port: 80

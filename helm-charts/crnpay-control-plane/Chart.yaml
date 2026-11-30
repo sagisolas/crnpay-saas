@@ -3,3 +3,7 @@ name: crnpay-control-plane
 type: application
 version: 0.1.0
 appVersion: "1.0.0"
+dependencies:
+  - name: kratos
+    version: ~0.65.0
+    repository: https://k8s.ory.sh/helm/charts

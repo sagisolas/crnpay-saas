@@ -45,6 +45,8 @@ spec:
               value: {{ .Release.Namespace }}
             - name: NAMESPACE_PREFIX
               value: {{ .Values.userNamespacePrefix }}
+            - name: KRATOS_PUBLIC_URL
+              value: http://kratos-public
           readinessProbe:
             httpGet:
               path: /health

@@ -1,0 +1,78 @@
+{{- if .Values.seedIdentities }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Chart.Name }}-kratos-seed-identities
+  labels:
+    {{- include "crnpay.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+stringData:
+  {{- range $index, $identity := .Values.seedIdentities }}
+  identity-{{ $index }}.json: |
+    {{- dict
+        "schema_id" "default"
+        "traits" (dict 
+          "email" $identity.email 
+          "name" $identity.name 
+          "username" $identity.username
+        )
+        "credentials" (dict 
+          "password" (dict 
+            "config" (dict 
+              "password" $identity.password
+            )
+          )
+        )
+      | toJson | nindent 4 }}
+  {{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Chart.Name }}-kratos-seed-identities
+  labels:
+    {{- include "crnpay.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install
+    helm.sh/hook-weight: "1"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: import
+          image: "{{ .Values.kratos.image.repository }}:{{ .Values.kratos.image.tag }}"
+          command: ["kratos", "import", "identities"]
+          args:
+            {{- range $index, $_ := .Values.seedIdentities }}
+            - /seed/identity-{{ $index }}.json
+            {{- end }}
+          env:
+            - name: KRATOS_ADMIN_URL
+              value: http://kratos-admin
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: seed
+              mountPath: /seed
+              readOnly: true
+      volumes:
+        - name: seed
+          secret:
+            secretName: {{ .Chart.Name }}-kratos-seed-identities
+{{- end }}

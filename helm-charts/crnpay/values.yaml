@@ -1,7 +1,7 @@
 secretRevision: 1
 gatewayName: crnpay-control-plane
 gatewayNamespace: crnpay-control-plane
-hostname: streamer.localhost
+hostname: user.localhost
 
 image:
   repository: crnpay

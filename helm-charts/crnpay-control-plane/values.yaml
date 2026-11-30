@@ -1,6 +1,19 @@
 userNamespacePrefix: "user-"
 domain: crnpay.localhost
 
+global:
+  controlPlaneUrl: http://crnpay.localhost:8080
+
+seedIdentities: 
+  - username: dev
+    email: dev@example.com
+    name: Alex Bespos
+    password: "123"
+  - username: dev2
+    email: dev2@example.com
+    name: Irina Shorikova
+    password: "123"
+
 image:
   repository: crnpay-control-plane
   tag: dev
@@ -14,3 +27,90 @@ crnpayInstance:
   rootDomain: crnpay.localhost
   scheme: http
   port: 8080
+
+kratos:
+  fullnameOverride: kratos
+  replicaCount: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: # one pod at time, because of sqlite
+      maxSurge: 0
+      maxUnavailable: 1
+  deployment:
+    extraVolumes:
+      - name: sqlite
+        persistentVolumeClaim:
+          claimName: kratos-db
+    extraVolumeMounts:
+      - name: sqlite
+        mountPath: /var/lib/sqlite
+
+  kratos:
+    development: true
+    automigration:
+      enabled: true
+      type: initContainer
+    config:
+      dsn: sqlite:///var/lib/sqlite/kratos.db?_fk=true&mode=rwc
+      identity:
+        default_schema_id: default
+        schemas:
+          - id: default
+            url: file:///etc/config/identity.default.schema.json
+      serve:
+        public:
+          base_url: "{{ .Values.global.controlPlaneUrl }}/"
+      selfservice:
+        default_browser_return_url: "{{ .Values.global.controlPlaneUrl }}/"
+        allowed_return_urls: 
+          - "{{ .Values.global.controlPlaneUrl }}/"
+        flows:
+          login:
+            ui_url: "{{ .Values.global.controlPlaneUrl }}/login"
+          error:
+            ui_url: "{{ .Values.global.controlPlaneUrl }}/login"
+          registration:
+            enabled: false
+          logout:
+            after:
+              default_browser_return_url: "{{ .Values.global.controlPlaneUrl }}/login"
+        methods:
+          password:
+            enabled: true
+    identitySchemas:
+      "identity.default.schema.json": |
+        {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "title": "User",
+          "type": "object",
+          "properties": {
+            "traits": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "format": "email",
+                  "title": "Email",
+                  "maxLength": 254,
+                  "ory.sh/kratos": {
+                    "credentials": {
+                      "password": { "identifier": true }
+                    }
+                  }
+                },
+                "name": {
+                  "type": "string",
+                  "title": "Name",
+                  "maxLength": 200
+                },
+                "username": {
+                  "type": "string",
+                  "title": "Username",
+                  "maxLength": 64
+                }
+              },
+              "required": ["email"],
+              "additionalProperties": false
+            }
+          }
+        }
