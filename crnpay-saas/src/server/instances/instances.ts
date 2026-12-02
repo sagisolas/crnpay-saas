@@ -19,7 +19,6 @@ import {
   namespaceManifest,
   secretManifest,
   type ChartRef,
-  type Gateway,
   valuesSchema,
   type InstanceValues,
 } from "./manifests.js";
@@ -30,7 +29,7 @@ export interface InstanceSettings {
   instanceDomain: string;
   instanceScheme: string;
   instancePort?: number | undefined;
-  gateway: Gateway;
+  instanceValues: Readonly<Record<string, unknown>>;
 }
 
 export const createSchema = draftSchema.extend({
@@ -177,12 +176,16 @@ export async function createInstance(
     secretManifest(namespace, secretEnv({ ALERT_KEY: newAlertKey() }, keys, keyValues)),
   );
   await cluster.apply(
-    helmReleaseManifest(namespace, settings.chartRef, {
-      domain: `${draft.subdomain}.${settings.instanceDomain}`,
-      gateway: settings.gateway,
-      ...draftOverrides(draft),
-      secretRevision: 1,
-    }),
+    helmReleaseManifest(
+      namespace,
+      settings.chartRef,
+      {
+        domain: `${draft.subdomain}.${settings.instanceDomain}`,
+        ...draftOverrides(draft),
+        secretRevision: 1,
+      },
+      settings.instanceValues,
+    ),
   );
   return [];
 }
@@ -247,12 +250,16 @@ export async function updateInstance(
     );
   }
   await cluster.apply(
-    helmReleaseManifest(owned.namespace, settings.chartRef, {
-      domain: owned.values.domain,
-      gateway: settings.gateway,
-      ...draftOverrides(draft),
-      secretRevision: owned.values.secretRevision + (newKeys.length > 0 ? 1 : 0),
-    }),
+    helmReleaseManifest(
+      owned.namespace,
+      settings.chartRef,
+      {
+        domain: owned.values.domain,
+        ...draftOverrides(draft),
+        secretRevision: owned.values.secretRevision + (newKeys.length > 0 ? 1 : 0),
+      },
+      settings.instanceValues,
+    ),
   );
   return [];
 }
@@ -268,11 +275,15 @@ export async function regenerateAlertKey(
   }
   await cluster.apply(secretManifest(owned.namespace, { ...owned.env, ALERT_KEY: newAlertKey() }));
   await cluster.apply(
-    helmReleaseManifest(owned.namespace, settings.chartRef, {
-      ...owned.values,
-      gateway: settings.gateway,
-      secretRevision: owned.values.secretRevision + 1,
-    }),
+    helmReleaseManifest(
+      owned.namespace,
+      settings.chartRef,
+      {
+        ...owned.values,
+        secretRevision: owned.values.secretRevision + 1,
+      },
+      settings.instanceValues,
+    ),
   );
   return true;
 }

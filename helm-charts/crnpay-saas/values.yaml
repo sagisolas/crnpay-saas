@@ -31,10 +31,11 @@ crnpayInstance:
   rootDomain: crnpay.localhost
   scheme: https
   port: 8443
-  gateway:
-    name: gateway
-    namespace: infra
-    sectionName: sub-domains
+  values:
+    gateway:
+      name: gateway
+      namespace: infra
+      sectionName: sub-domains
 
 kratos:
   fullnameOverride: kratos

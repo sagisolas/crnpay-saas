@@ -38,12 +38,8 @@ spec:
               value: {{ .Values.crnpayInstance.scheme }}
             - name: INSTANCE_PORT
               value: {{ .Values.crnpayInstance.port | quote }}
-            - name: INSTANCE_GATEWAY_NAME
-              value: {{ .Values.crnpayInstance.gateway.name }}
-            - name: INSTANCE_GATEWAY_NAMESPACE
-              value: {{ .Values.crnpayInstance.gateway.namespace }}
-            - name: INSTANCE_GATEWAY_SECTION
-              value: {{ .Values.crnpayInstance.gateway.sectionName }}
+            - name: INSTANCE_VALUES
+              value: {{ .Values.crnpayInstance.values | toJson | quote }}
             - name: CHART_REF_NAME
               value: "crnpay-chart"
             - name: CHART_REF_NAMESPACE

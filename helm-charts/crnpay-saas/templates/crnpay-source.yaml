@@ -6,7 +6,7 @@ spec:
   interval: 1m
   url: {{ .Values.crnpayChart.ociUrl }}
   ref:
-    semver: {{ .Values.crnpayChart.sem }}
+    semver: {{ .Values.crnpayChart.semver | quote }}
   insecure: {{ .Values.crnpayChart.insecureUrl }}
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip

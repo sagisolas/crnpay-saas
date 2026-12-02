@@ -23,7 +23,7 @@ const settings: InstanceSettings = {
   chartRef: { name: "crnpay-chart", namespace: "platform" },
   instanceDomain: "crnpay.localhost",
   instanceScheme: "http",
-  gateway: { name: "gateway", namespace: "infra", sectionName: "sub-domains" },
+  instanceValues: { gateway: { name: "gateway", namespace: "infra", sectionName: "sub-domains" } },
 };
 
 const input = (overrides: Partial<CreateInput> = {}): CreateInput => ({
@@ -236,18 +236,19 @@ describe("updateInstance", () => {
     });
   });
 
-  it("points the release at the current gateway", async () => {
-    const gateway = { name: "gateway", namespace: "infra", sectionName: "https" };
+  it("applies the current platform values", async () => {
+    const image = { repository: "registry.example/crnpay" };
 
     await updateInstance(
       cluster,
-      { ...settings, gateway },
+      { ...settings, instanceValues: { image } },
       OWNER,
       input({ apiKeys: { etherscan: "", trongrid: "" } }),
       t,
     );
 
-    expect(releaseValues()).toMatchObject({ gateway });
+    expect(releaseValues()).toMatchObject({ image, domain: "alice.crnpay.localhost" });
+    expect(releaseValues()).not.toHaveProperty("gateway");
   });
 
   it("replaces a key and bumps the secret revision", async () => {

@@ -6,8 +6,7 @@ gateway:
   sectionName: sub-domains
 
 image:
-  repository: crnpay
-  tag: dev
+  repository: ghcr.io/sagisolas/crnpay
 
 streamerName: Streamer name
 tokens:

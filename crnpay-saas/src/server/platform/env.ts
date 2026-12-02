@@ -7,9 +7,11 @@ const envSchema = z
     INSTANCE_DOMAIN: z.string().min(1).default("crnpay.localhost"),
     INSTANCE_SCHEME: z.enum(["http", "https"]).default("https"),
     INSTANCE_PORT: z.coerce.number().int().min(1).max(65535).optional(),
-    INSTANCE_GATEWAY_NAME: z.string().min(1).default("gateway"),
-    INSTANCE_GATEWAY_NAMESPACE: z.string().min(1).default("infra"),
-    INSTANCE_GATEWAY_SECTION: z.string().min(1).default("sub-domains"),
+    INSTANCE_VALUES: z
+      .string()
+      .default("{}")
+      .transform((json): unknown => JSON.parse(json))
+      .pipe(z.record(z.string(), z.unknown())),
     NAMESPACE_PREFIX: z.string().min(1).default("user-"),
     CHART_REF_NAME: z.string().min(1).default("crnpay-chart"),
     CHART_REF_NAMESPACE: z.string().min(1).default("platform"),

@@ -17,17 +17,8 @@ export interface ChartRef {
   namespace: string;
 }
 
-const gatewaySchema = z.object({
-  name: z.string(),
-  namespace: z.string(),
-  sectionName: z.string(),
-});
-
-export type Gateway = z.infer<typeof gatewaySchema>;
-
 export const valuesSchema = z.object({
   domain: z.string(),
-  gateway: gatewaySchema,
   streamerName: z.string(),
   tokens: z.array(
     z.object({ id: z.string(), address: z.string().optional(), zpub: z.string().optional() }),
@@ -68,6 +59,7 @@ export function helmReleaseManifest(
   namespace: string,
   chartRef: ChartRef,
   values: InstanceValues,
+  platformValues: Readonly<Record<string, unknown>>,
 ): Manifest {
   return {
     apiVersion: "helm.toolkit.fluxcd.io/v2",
@@ -79,7 +71,7 @@ export function helmReleaseManifest(
       chartRef: { kind: "OCIRepository", ...chartRef },
       install: { remediation: { retries: 0 } },
       upgrade: { remediation: { retries: 0 } },
-      values,
+      values: { ...platformValues, ...values },
     },
   };
 }

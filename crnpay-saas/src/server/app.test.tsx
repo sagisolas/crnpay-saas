@@ -19,7 +19,7 @@ beforeEach(() => {
       chartRef: { name: "crnpay-chart", namespace: "platform" },
       instanceDomain: "crnpay.localhost",
       instanceScheme: "http",
-      gateway: { name: "gateway", namespace: "infra", sectionName: "sub-domains" },
+      instanceValues: {},
     },
   });
 });
