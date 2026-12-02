@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/crnpay-saas
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: version
+        run: |
+          VERSION=$(jq -r .version crnpay-saas/package.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          SOURCE="$IMAGE:sha-${GITHUB_SHA::7}"
+          echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
+          echo "SOURCE=$SOURCE" >> "$GITHUB_ENV"
+
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ steps.version.outputs.source }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+      - name: Tag
+        run: docker buildx imagetools create --tag "$IMAGE:$VERSION" "$SOURCE"
+
+  charts:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - chart: crnpay
+          - chart: crnpay-saas
+            own-image: true
+    defaults:
+      run:
+        working-directory: helm-charts/${{ matrix.chart }}
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}/charts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+
+      - name: Pin crnpay chart version
+        if: matrix.own-image
+        run: |
+          CRNPAY_CHART="$(yq .version ../crnpay/Chart.yaml)" yq -i '.crnpayChart.semver = strenv(CRNPAY_CHART)' values.yaml
+
+      - name: Package and push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ matrix.own-image && needs.image.outputs.version || '' }}
+        run: |
+          helm repo add ory https://k8s.ory.sh/helm/charts
+          helm dependency build
+          VERSION=$(yq .version Chart.yaml)
+          helm package . -d "$RUNNER_TEMP" ${APP_VERSION:+--app-version "$APP_VERSION"}
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push "$RUNNER_TEMP/${{ matrix.chart }}-$VERSION.tgz" "oci://$REGISTRY"
