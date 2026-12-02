@@ -1,6 +1,4 @@
-userNamespacePrefix: "user-"
-domain: crnpay.localhost
-controlPlaneUrl: https://crnpay.localhost:8443
+userNamespacePrefix: "crnpay-user-"
 tlsIssuer: tls-issuer
 
 gateway:
@@ -8,29 +6,26 @@ gateway:
   namespace: infra
   sectionName: root-domain
 
-seedIdentities: 
-  - username: dev
-    email: dev@example.com
-    name: Alex Bespos
-    password: "123"
-  - username: dev2
-    email: dev2@example.com
-    name: Irina Shorikova
-    password: "123"
+# Password identities imported into Kratos by a post-install Job. Local and staging only.
+seedIdentities: []
+#  - username: dev
+#    email: dev@example.com
+#    name: Alex Bespos
+#    password: "123"
 
 image:
-  repository: crnpay-saas
-  tag: latest
+  repository: ghcr.io/sagisolas/crnpay-saas
+  tag: ""
 
 crnpayChart:
-  semver: 0.1.9
-  ociUrl: oci://k3d-registry.localhost:5000/charts/crnpay
-  insecureUrl: true
+  semver: ""
+  ociUrl: oci://ghcr.io/sagisolas/charts/crnpay
+  insecureUrl: false
 
 crnpayInstance:
-  rootDomain: crnpay.localhost
+  rootDomain: "crnpay.example.com"
   scheme: https
-  port: 8443
+  port: 443
   values:
     gateway:
       name: gateway
@@ -55,7 +50,6 @@ kratos:
         mountPath: /var/lib/sqlite
 
   kratos:
-    development: true
     automigration:
       enabled: true
       type: initContainer

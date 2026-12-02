@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: crnpay-saas
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           ports:
             - name: http
               containerPort: 3000
