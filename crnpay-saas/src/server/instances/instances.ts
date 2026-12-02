@@ -19,6 +19,7 @@ import {
   namespaceManifest,
   secretManifest,
   type ChartRef,
+  type Gateway,
   valuesSchema,
   type InstanceValues,
 } from "./manifests.js";
@@ -29,6 +30,7 @@ export interface InstanceSettings {
   instanceDomain: string;
   instanceScheme: string;
   instancePort?: number | undefined;
+  gateway: Gateway;
 }
 
 export const createSchema = draftSchema.extend({
@@ -176,7 +178,8 @@ export async function createInstance(
   );
   await cluster.apply(
     helmReleaseManifest(namespace, settings.chartRef, {
-      hostname: `${draft.subdomain}.${settings.instanceDomain}`,
+      domain: `${draft.subdomain}.${settings.instanceDomain}`,
+      gateway: settings.gateway,
       ...draftOverrides(draft),
       secretRevision: 1,
     }),
@@ -184,9 +187,9 @@ export async function createInstance(
   return [];
 }
 
-function instanceUrl(settings: InstanceSettings, hostname: string): string {
+function instanceUrl(settings: InstanceSettings, domain: string): string {
   const port = settings.instancePort === undefined ? "" : `:${String(settings.instancePort)}`;
-  return `${settings.instanceScheme}://${hostname}${port}`;
+  return `${settings.instanceScheme}://${domain}${port}`;
 }
 
 function releaseStatus(release: HelmRelease, url: string): InstanceStatus {
@@ -245,7 +248,8 @@ export async function updateInstance(
   }
   await cluster.apply(
     helmReleaseManifest(owned.namespace, settings.chartRef, {
-      hostname: owned.values.hostname,
+      domain: owned.values.domain,
+      gateway: settings.gateway,
       ...draftOverrides(draft),
       secretRevision: owned.values.secretRevision + (newKeys.length > 0 ? 1 : 0),
     }),
@@ -266,6 +270,7 @@ export async function regenerateAlertKey(
   await cluster.apply(
     helmReleaseManifest(owned.namespace, settings.chartRef, {
       ...owned.values,
+      gateway: settings.gateway,
       secretRevision: owned.values.secretRevision + 1,
     }),
   );
@@ -281,7 +286,7 @@ export async function findInstance(
   if (!owned) {
     return undefined;
   }
-  const url = instanceUrl(settings, owned.values.hostname);
+  const url = instanceUrl(settings, owned.values.domain);
   return {
     subdomain: owned.namespace.slice(settings.namespacePrefix.length),
     values: owned.values,

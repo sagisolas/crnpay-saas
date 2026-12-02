@@ -23,6 +23,7 @@ const settings: InstanceSettings = {
   chartRef: { name: "crnpay-chart", namespace: "platform" },
   instanceDomain: "crnpay.localhost",
   instanceScheme: "http",
+  gateway: { name: "gateway", namespace: "infra", sectionName: "sub-domains" },
 };
 
 const input = (overrides: Partial<CreateInput> = {}): CreateInput => ({
@@ -70,7 +71,8 @@ describe("createInstance", () => {
     expect(release?.["spec"]).toMatchObject({
       chartRef: { kind: "OCIRepository", name: "crnpay-chart", namespace: "platform" },
       values: {
-        hostname: "alice.crnpay.localhost",
+        domain: "alice.crnpay.localhost",
+        gateway: { name: "gateway", namespace: "infra", sectionName: "sub-domains" },
         streamerName: "Alice",
         tokens: [
           { id: "eth", address: EVM_ADDRESS },
@@ -228,10 +230,24 @@ describe("updateInstance", () => {
     expect(secretData()).toBe(secret);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(releaseValues()).toMatchObject({
-      hostname: "alice.crnpay.localhost",
+      domain: "alice.crnpay.localhost",
       streamerName: "Alice TV",
       secretRevision: 1,
     });
+  });
+
+  it("points the release at the current gateway", async () => {
+    const gateway = { name: "gateway", namespace: "infra", sectionName: "https" };
+
+    await updateInstance(
+      cluster,
+      { ...settings, gateway },
+      OWNER,
+      input({ apiKeys: { etherscan: "", trongrid: "" } }),
+      t,
+    );
+
+    expect(releaseValues()).toMatchObject({ gateway });
   });
 
   it("replaces a key and bumps the secret revision", async () => {

@@ -17,8 +17,17 @@ export interface ChartRef {
   namespace: string;
 }
 
+const gatewaySchema = z.object({
+  name: z.string(),
+  namespace: z.string(),
+  sectionName: z.string(),
+});
+
+export type Gateway = z.infer<typeof gatewaySchema>;
+
 export const valuesSchema = z.object({
-  hostname: z.string(),
+  domain: z.string(),
+  gateway: gatewaySchema,
   streamerName: z.string(),
   tokens: z.array(
     z.object({ id: z.string(), address: z.string().optional(), zpub: z.string().optional() }),

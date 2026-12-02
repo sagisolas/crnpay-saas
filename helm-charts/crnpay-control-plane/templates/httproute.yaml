@@ -6,12 +6,9 @@ metadata:
     {{- include "crnpay.labels" . | nindent 4 }}
 spec:
   parentRefs:
-    - name: {{ .Chart.Name }}
-      namespace: {{ .Release.Namespace }}
-      kind: Gateway
-
-  hostnames:
-    - {{ .Values.domain }}
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+      sectionName: {{ .Values.gateway.sectionName }}
 
   rules:
     - matches:
@@ -28,5 +25,4 @@ spec:
 
     - backendRefs:
         - name: {{ .Chart.Name }}
-          namespace: {{ .Release.Namespace }}
           port: 80

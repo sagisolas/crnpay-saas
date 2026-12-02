@@ -1,9 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
-IMAGE="crnpay-control-plane:dev"
+IMAGE="localhost:5050/crnpay-saas:latest"
 
-# cd "$(dirname "$0")/.."
 NODE_AUTH_TOKEN=$(gh auth token) docker build \
   --secret id=npm_token,env=NODE_AUTH_TOKEN -t "$IMAGE" .
-k3d image import $IMAGE -c crnpay
+# k3d image import $IMAGE -c crnpay
+docker push $IMAGE

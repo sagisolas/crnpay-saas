@@ -1,16 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": ["hostname", "streamerName", "tokens", "secretRevision"],
+  "required": ["gateway", "streamerName", "tokens", "secretRevision"],
   "additionalProperties": false,
   "properties": {
-    "gatewayName": { "type": "string", "minLength": 1 },
-    "gatewayNamespace": { "type": "string", "minLength": 1 },
-    "hostname": {
-      "type": "string",
-      "maxLength": 253,
-      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "namespace": { "type": "string", "minLength": 1 },
+        "sectionName": { "type": "string", "minLength": 1 }
+      }
     },
+    "domain": { "type": "string", "minLength": 4 },
     "streamerName": { "type": "string", "maxLength": 200 },
     "tokens": {
       "type": "array",

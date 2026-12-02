@@ -30,7 +30,6 @@ spec:
       containers:
         - name: crnpay
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
-          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 3000

@@ -28,7 +28,6 @@ spec:
       containers:
         - name: crnpay-control-plane
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
-          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 3000
@@ -39,6 +38,12 @@ spec:
               value: {{ .Values.crnpayInstance.scheme }}
             - name: INSTANCE_PORT
               value: {{ .Values.crnpayInstance.port | quote }}
+            - name: INSTANCE_GATEWAY_NAME
+              value: {{ .Values.crnpayInstance.gateway.name }}
+            - name: INSTANCE_GATEWAY_NAMESPACE
+              value: {{ .Values.crnpayInstance.gateway.namespace }}
+            - name: INSTANCE_GATEWAY_SECTION
+              value: {{ .Values.crnpayInstance.gateway.sectionName }}
             - name: CHART_REF_NAME
               value: "crnpay-chart"
             - name: CHART_REF_NAMESPACE

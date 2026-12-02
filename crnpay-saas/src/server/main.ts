@@ -27,6 +27,11 @@ function main(): void {
       instanceDomain: env.INSTANCE_DOMAIN,
       instanceScheme: env.INSTANCE_SCHEME,
       instancePort: env.INSTANCE_PORT,
+      gateway: {
+        name: env.INSTANCE_GATEWAY_NAME,
+        namespace: env.INSTANCE_GATEWAY_NAMESPACE,
+        sectionName: env.INSTANCE_GATEWAY_SECTION,
+      },
     },
   });
 

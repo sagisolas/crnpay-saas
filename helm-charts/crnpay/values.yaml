@@ -1,7 +1,9 @@
 secretRevision: 1
-gatewayName: crnpay-control-plane
-gatewayNamespace: crnpay-control-plane
-hostname: user.localhost
+domain: user.crnpay.local
+gateway:
+  name: gateway
+  namespace: infra
+  sectionName: sub-domains
 
 image:
   repository: crnpay

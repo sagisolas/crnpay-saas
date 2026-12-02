@@ -1,8 +1,12 @@
 userNamespacePrefix: "user-"
 domain: crnpay.localhost
+controlPlaneUrl: https://crnpay.localhost:8443
+tlsIssuer: tls-issuer
 
-global:
-  controlPlaneUrl: http://crnpay.localhost:8080
+gateway:
+  name: gateway
+  namespace: infra
+  sectionName: root-domain
 
 seedIdentities: 
   - username: dev
@@ -15,18 +19,22 @@ seedIdentities:
     password: "123"
 
 image:
-  repository: crnpay-control-plane
-  tag: dev
+  repository: crnpay-saas
+  tag: latest
 
 crnpayChart:
-  version: 0.1.9
+  semver: 0.1.9
   ociUrl: oci://k3d-registry.localhost:5000/charts/crnpay
   insecureUrl: true
 
 crnpayInstance:
   rootDomain: crnpay.localhost
-  scheme: http
-  port: 8080
+  scheme: https
+  port: 8443
+  gateway:
+    name: gateway
+    namespace: infra
+    sectionName: sub-domains
 
 kratos:
   fullnameOverride: kratos
