@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const OWNER_LABEL = "crnpay/owner";
-const ROUTED_LABEL = "crnpay/control-plane-routed";
+const ROUTED_LABEL = "crnpay/crnpay-user-instance";
 export const SECRET_NAME = "crnpay-env";
 export const RELEASE_NAME = "crnpay";
 

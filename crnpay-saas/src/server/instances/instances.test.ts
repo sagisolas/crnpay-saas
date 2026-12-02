@@ -58,7 +58,7 @@ describe("createInstance", () => {
 
     expect(cluster.namespaces.get("user-alice")).toEqual({
       [OWNER_LABEL]: OWNER,
-      "crnpay/control-plane-routed": "true",
+      "crnpay/crnpay-user-instance": "true",
       "pod-security.kubernetes.io/enforce": "restricted",
     });
     const secret = cluster.applied.get("Secret/user-alice/crnpay-env");
