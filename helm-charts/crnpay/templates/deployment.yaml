@@ -4,9 +4,11 @@ metadata:
   name: {{ .Chart.Name }}
   labels:
     {{- include "crnpay.labels" . | nindent 4 }}
+    sablierapp.dev/enable: "true"
   annotations:
     checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     crnpay/secret-revision: {{ .Values.secretRevision | quote }}
+    sablierapp.dev/group: {{ .Release.Namespace }}-scale-to-zero
 spec:
   strategy:
     type: Recreate

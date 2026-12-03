@@ -1,5 +1,4 @@
 userNamespacePrefix: "crnpay-user-"
-tlsIssuer: tls-issuer
 
 gateway:
   name: gateway

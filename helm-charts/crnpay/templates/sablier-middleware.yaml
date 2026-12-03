@@ -1,0 +1,14 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sablier
+spec:
+  plugin:
+    sablier:
+      sablierUrl: {{ .Values.sablierUrl }}
+      group: {{ .Release.Namespace }}-scale-to-zero
+      sessionDuration: {{ .Values.sablierSessionDuration }}
+      failOpen: false
+      dynamic:
+        displayName: {{ .Values.streamerName | quote }}
+        refreshFrequency: 5s

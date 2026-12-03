@@ -1,5 +1,7 @@
 secretRevision: 1
 domain: user.crnpay.local
+sablierUrl: "http://sablier.sablier.svc:10000"
+sablierSessionDuration: 24h
 gateway:
   name: gateway
   namespace: infra
