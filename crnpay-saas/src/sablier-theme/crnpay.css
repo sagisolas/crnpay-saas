@@ -1,0 +1,11 @@
+@import "@sagisolas/crnpay/public/donate.css";
+
+.waiting .page {
+  grid-template-columns: minmax(0, 36rem);
+  justify-content: center;
+  align-content: center;
+}
+
+.waiting .status {
+  margin-top: 0;
+}

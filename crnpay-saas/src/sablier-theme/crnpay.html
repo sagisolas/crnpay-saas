@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />
+    <meta name="robots" content="noindex" />
+    <title>{{ .DisplayName }}</title>
+    <link rel="stylesheet" href="crnpay.css" />
+  </head>
+  <body class="waiting">
+    <main class="page">
+      <header class="topbar">
+        <div class="streamer">
+          <h1>{{ .DisplayName }}</h1>
+        </div>
+      </header>
+      <section class="panel">
+        <div class="status" role="status">
+          <span class="status-dot"></span>
+          <div lang="en" data-locale>
+            <p class="status-title">Waking up the donation page…</p>
+            <p class="status-body">It takes a few seconds. This page reloads by itself.</p>
+          </div>
+          <div lang="ru" data-locale hidden>
+            <p class="status-title">Страница донатов просыпается…</p>
+            <p class="status-body">Это займёт несколько секунд. Страница обновится сама.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="crnpay.js"></script>
+  </body>
+</html>

@@ -11,4 +11,5 @@ spec:
       failOpen: false
       dynamic:
         displayName: {{ .Values.streamerName | quote }}
+        showDetails: false
         refreshFrequency: 5s
