@@ -8,8 +8,25 @@ export const RELEASE_NAME = "crnpay";
 export interface Manifest {
   apiVersion: string;
   kind: string;
-  metadata: { name: string; namespace?: string; labels?: Record<string, string> };
+  metadata: {
+    name: string;
+    namespace?: string;
+    labels?: Record<string, string>;
+    ownerReferences?: OwnerReference[];
+  };
   [field: string]: unknown;
+}
+
+interface OwnerReference {
+  apiVersion: string;
+  kind: string;
+  name: string;
+  uid: string;
+}
+
+export interface ParentNamespace {
+  name: string;
+  uid: string;
 }
 
 export interface ChartRef {
@@ -39,6 +56,16 @@ export function namespaceManifest(name: string, owner: string): Manifest {
         [ROUTED_LABEL]: "true",
         "pod-security.kubernetes.io/enforce": "restricted",
       },
+    },
+  };
+}
+
+export function ownedByNamespace(manifest: Manifest, parent: ParentNamespace): Manifest {
+  return {
+    ...manifest,
+    metadata: {
+      ...manifest.metadata,
+      ownerReferences: [{ apiVersion: "v1", kind: "Namespace", ...parent }],
     },
   };
 }

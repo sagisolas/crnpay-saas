@@ -184,15 +184,12 @@ describe("findInstance", () => {
     });
   });
 
-  it("reports the failure message", async () => {
+  it("reports failure without the internal message", async () => {
     cluster.setReleaseConditions("user-alice", [
       { type: "Ready", status: "False", message: "install failed" },
     ]);
 
-    expect((await findInstance(cluster, settings, OWNER))?.status).toEqual({
-      state: "failed",
-      message: "install failed",
-    });
+    expect((await findInstance(cluster, settings, OWNER))?.status).toEqual({ state: "failed" });
   });
 
   it("is undefined for another owner", async () => {

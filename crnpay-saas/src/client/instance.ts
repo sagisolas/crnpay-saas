@@ -10,8 +10,7 @@ interface PreviewResponse {
   issues: Issue[];
 }
 
-type Status =
-  { state: "deploying" } | { state: "ready"; url: string } | { state: "failed"; message: string };
+type Status = { state: "deploying" } | { state: "ready"; url: string } | { state: "failed" };
 
 const PREVIEW_DELAY_MS = 300;
 const PREVIEW_WIDTH = 1280;
@@ -320,10 +319,6 @@ function showStatus(status: Status): void {
   }
   statusBanner.dataset["state"] = status.state;
   statusBanner.className = `banner banner-${STATUS_TONES[status.state]}`;
-  const message = statusBanner.querySelector<HTMLElement>("#status-message");
-  if (status.state === "failed" && message) {
-    message.textContent = status.message;
-  }
 }
 
 async function pollStatus(): Promise<void> {
