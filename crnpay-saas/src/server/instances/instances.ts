@@ -39,7 +39,7 @@ export const createSchema = draftSchema.extend({
 export type CreateInput = z.infer<typeof createSchema>;
 
 export type InstanceStatus =
-  { state: "deploying" } | { state: "ready"; url: string } | { state: "failed"; message: string };
+  { state: "deploying" } | { state: "ready"; url: string } | { state: "failed" };
 
 export interface Instance {
   subdomain: string;
@@ -206,7 +206,7 @@ function releaseStatus(release: HelmRelease, url: string): InstanceStatus {
     return { state: "deploying" };
   }
   if (ready.status === "False") {
-    return { state: "failed", message: ready.message ?? "" };
+    return { state: "failed" };
   }
   return { state: "ready", url };
 }

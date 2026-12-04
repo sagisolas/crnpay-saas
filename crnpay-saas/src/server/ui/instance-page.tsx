@@ -82,10 +82,7 @@ function Status({ instance, t }: { instance: Instance; t: Strings }) {
     >
       <span data-when="deploying">{t.statusDeploying}</span>
       <span data-when="ready">{t.statusReady}</span>
-      <span data-when="failed">
-        {t.statusFailed}{" "}
-        <span id="status-message">{status.state === "failed" ? status.message : ""}</span>
-      </span>
+      <span data-when="failed">{t.statusFailed}</span>
     </div>
   );
 }
