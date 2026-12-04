@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createApp } from "./app.js";
 import { devAuth } from "./auth/dev-auth.js";
 import { kratosAuth, type Auth } from "./auth/kratos.js";
-import { defaultKubeConfig, kubeCluster } from "./instances/cluster.js";
+import { defaultKubeConfig, inClusterNamespace, kubeCluster } from "./instances/cluster.js";
 import { parseEnv, type Env } from "./platform/env.js";
 import { createLogger } from "./platform/logger.js";
 
@@ -18,9 +18,10 @@ function authFor(env: Env, logger: ReturnType<typeof createLogger>): Auth {
 function main(): void {
   const env = parseEnv(process.env);
   const logger = createLogger(env.LOG_LEVEL);
+  const kubeConfig = defaultKubeConfig();
   const app = createApp({
     auth: authFor(env, logger),
-    cluster: kubeCluster(defaultKubeConfig()),
+    cluster: kubeCluster(kubeConfig, inClusterNamespace(kubeConfig)),
     settings: {
       namespacePrefix: env.NAMESPACE_PREFIX,
       chartRef: { name: env.CHART_REF_NAME, namespace: env.CHART_REF_NAMESPACE },

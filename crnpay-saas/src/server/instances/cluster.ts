@@ -5,7 +5,14 @@ import {
   PatchStrategy,
   type KubernetesObject,
 } from "@kubernetes/client-node";
-import { OWNER_LABEL, RELEASE_NAME, SECRET_NAME, type Manifest } from "./manifests.js";
+import {
+  OWNER_LABEL,
+  RELEASE_NAME,
+  SECRET_NAME,
+  ownedByNamespace,
+  type Manifest,
+  type ParentNamespace,
+} from "./manifests.js";
 
 const FIELD_MANAGER = "crnpay-control-plane";
 
@@ -44,8 +51,29 @@ async function orUndefined<T>(request: Promise<T>): Promise<T | undefined> {
   }
 }
 
-export function kubeCluster(config: KubeConfig): Cluster {
+export function kubeCluster(config: KubeConfig, parentNamespace?: string): Cluster {
   const api = KubernetesObjectApi.makeApiClient(config);
+  let parent: Promise<ParentNamespace> | undefined;
+
+  const readParent = async (name: string): Promise<ParentNamespace> => {
+    const namespace = await api.read({ apiVersion: "v1", kind: "Namespace", metadata: { name } });
+    const uid = namespace.metadata?.uid;
+    if (!uid) {
+      throw new Error(`namespace ${name} has no uid`);
+    }
+    return { name, uid };
+  };
+
+  const withParent = async (manifest: Manifest): Promise<Manifest> => {
+    if (!parentNamespace) {
+      return manifest;
+    }
+    parent ??= readParent(parentNamespace).catch((error: unknown) => {
+      parent = undefined;
+      throw error;
+    });
+    return ownedByNamespace(manifest, await parent);
+  };
 
   return {
     async ownedNamespace(owner) {
@@ -69,7 +97,7 @@ export function kubeCluster(config: KubeConfig): Cluster {
     },
     async createNamespace(manifest) {
       try {
-        await api.create(manifest, undefined, undefined, FIELD_MANAGER);
+        await api.create(await withParent(manifest), undefined, undefined, FIELD_MANAGER);
         return "created";
       } catch (error) {
         if (isStatus(error, 409)) {
@@ -116,6 +144,13 @@ export function kubeCluster(config: KubeConfig): Cluster {
       );
     },
   };
+}
+
+export function inClusterNamespace(config: KubeConfig): string | undefined {
+  if (config.getCurrentContext() !== "inClusterContext") {
+    return undefined;
+  }
+  return config.getContextObject("inClusterContext")?.namespace;
 }
 
 export function defaultKubeConfig(): KubeConfig {
