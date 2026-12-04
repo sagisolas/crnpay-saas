@@ -1,0 +1,38 @@
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: read
+
+  suffix:
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.slug.outputs.value }}
+    steps:
+      - id: slug
+        run: |
+          SLUG=$(printf '%s' "$GITHUB_HEAD_REF" | tr '/' '-' | tr -cd 'A-Za-z0-9_.-' | cut -c1-80)
+          echo "value=$SLUG.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [ci, suffix]
+    uses: ./.github/workflows/publish.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      suffix: ${{ needs.suffix.outputs.value }}
