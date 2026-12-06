@@ -22,3 +22,41 @@
   text-align: center;
   text-decoration: none;
 }
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.login .button[data-provider] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.login .button[data-provider="twitch"] {
+  background: #9146ff;
+}
+
+.login .button[data-provider="twitch"]:hover {
+  background: #772ce8;
+}
+
+.login .button[data-provider="twitch"]::before {
+  content: "";
+  width: 18px;
+  height: 21px;
+  flex-shrink: 0;
+  background: url("../icons/twitch-glitch.svg") center / contain no-repeat;
+}

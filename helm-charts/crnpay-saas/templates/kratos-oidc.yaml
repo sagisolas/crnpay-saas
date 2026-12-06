@@ -1,0 +1,34 @@
+{{- $twitch := .Values.oidc.twitch }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kratos-oidc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "crnpay.labels" . | nindent 4 }}
+stringData:
+  oidc.yaml: |
+    selfservice:
+      methods:
+        oidc:
+          config:
+            providers:{{ if not $twitch.enabled }} []{{ end }}
+              {{- if $twitch.enabled }}
+              {{- $secret := lookup "v1" "Secret" $twitch.secretNamespace $twitch.secretName }}
+              {{- if not $secret }}
+              {{- fail (printf "oidc: secret %s/%s not found" $twitch.secretNamespace $twitch.secretName) }}
+              {{- end }}
+              - id: twitch
+                label: Twitch
+                provider: generic
+                client_id: {{ index $secret.data "client-id" | b64dec | quote }}
+                client_secret: {{ index $secret.data "client-secret" | b64dec | quote }}
+                issuer_url: https://id.twitch.tv/oauth2
+                scope: [openid, "user:read:email"]
+                requested_claims:
+                  id_token:
+                    email: { essential: true }
+                    email_verified: { essential: true }
+                    preferred_username: { essential: true }
+                mapper_url: base64://{{ .Files.Get "files/twitch.jsonnet" | b64enc }}
+              {{- end }}

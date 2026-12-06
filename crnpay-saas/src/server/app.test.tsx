@@ -207,6 +207,23 @@ describe("app", () => {
     expect(html).toContain("Wrong email or password.");
   });
 
+  it("shows registration errors", async () => {
+    auth.registrations.set("r1", [{ id: 4000002, text: "Property email is missing." }]);
+
+    const res = await app.request("/registration?flow=r1", {
+      headers: { "accept-language": "en" },
+    });
+    const html = await res.text();
+
+    expect(html).toContain("Verify your email on Twitch, then try again.");
+    expect(html).toContain('href="/login"');
+  });
+
+  it("restarts an unknown registration flow", async () => {
+    const res = await app.request("/registration?flow=gone");
+    expect(res.headers.get("location")).toBe("/self-service/login/browser");
+  });
+
   it("shows a sign-in error", async () => {
     const res = await app.request("/login?id=err", { headers: { "accept-language": "en" } });
     expect(await res.text()).toContain("Sign-in didn’t work.");

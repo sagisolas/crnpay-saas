@@ -12,6 +12,15 @@ seedIdentities: []
 #    name: Alex Bespos
 #    password: "123"
 
+# Kratos social sign-in. The Secret is created outside the chart, with client-id and
+# client-secret keys, and is read at install/upgrade.
+# Redirect URL: <controlPlaneUrl>/self-service/methods/oidc/callback/<provider>
+oidc:
+  twitch:
+    enabled: false
+    secretName: kratos-oauth-twitch
+    secretNamespace: default
+
 image:
   repository: ghcr.io/sagisolas/crnpay-saas
   tag: ""
@@ -40,13 +49,22 @@ kratos:
       maxSurge: 0
       maxUnavailable: 1
   deployment:
+    extraArgs: # providers from the kratos-oidc Secret, reloaded by kratos when it changes
+      - --config
+      - /etc/oidc/oidc.yaml
     extraVolumes:
       - name: sqlite
         persistentVolumeClaim:
           claimName: kratos-db
+      - name: oidc
+        secret:
+          secretName: kratos-oidc
     extraVolumeMounts:
       - name: sqlite
         mountPath: /var/lib/sqlite
+      - name: oidc
+        mountPath: /etc/oidc
+        readOnly: true
 
   kratos:
     automigration:
@@ -72,12 +90,19 @@ kratos:
           error:
             ui_url: "{{ .Values.global.controlPlaneUrl }}/login"
           registration:
-            enabled: false
+            enabled: true # the first social sign-in registers the user
+            ui_url: "{{ .Values.global.controlPlaneUrl }}/registration"
+            after:
+              oidc:
+                hooks:
+                  - hook: session
           logout:
             after:
               default_browser_return_url: "{{ .Values.global.controlPlaneUrl }}/login"
         methods:
           password:
+            enabled: true
+          oidc:
             enabled: true
     identitySchemas:
       "identity.default.schema.json": |

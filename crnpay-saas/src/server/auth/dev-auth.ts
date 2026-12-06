@@ -11,6 +11,7 @@ export function devAuth(): Auth {
   return {
     session: () => Promise.resolve({ ...DEV_SESSION, authenticatedAt: new Date() }),
     loginFlow: () => Promise.resolve(undefined),
+    registrationMessages: () => Promise.resolve(undefined),
     logoutUrl: () => Promise.resolve("/"),
   };
 }

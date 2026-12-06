@@ -87,6 +87,21 @@ export function createApp({ auth, cluster, settings }: AppDeps) {
     );
   });
 
+  app.get("/registration", async (c) => {
+    const flowId = c.req.query("flow");
+    const messages = flowId
+      ? await auth.registrationMessages(flowId, c.req.header("cookie"))
+      : undefined;
+    if (!messages) {
+      return c.redirect(LOGIN_FLOW_URL);
+    }
+    return c.html(
+      <I18nProvider value={createI18n(resolveLocale(c))}>
+        <LoginPage flow={undefined} messages={messages} />
+      </I18nProvider>,
+    );
+  });
+
   app.post("/logout", async (c) => {
     const url = await auth.logoutUrl(c.req.header("cookie"));
     return c.redirect(url ?? "/login", 303);
