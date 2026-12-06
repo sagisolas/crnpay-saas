@@ -8,20 +8,30 @@ import { Shell } from "./shell.js";
 import { fill, stringsFor, type Strings } from "./strings.js";
 
 const INVALID_CREDENTIALS = 4000006;
+const MISSING_PROPERTY = 4000002;
 
 const PROVIDER_NAMES: Record<string, string> = { github: "GitHub", twitch: "Twitch" };
 
 interface LoginPageProps {
   flow: LoginView | undefined;
+  messages?: LoginMessage[];
 }
 
-const messageText = (message: LoginMessage, t: Strings): string =>
-  message.id === INVALID_CREDENTIALS ? t.loginInvalid : message.text;
+function messageText(message: LoginMessage, t: Strings): string {
+  if (message.id === INVALID_CREDENTIALS) {
+    return t.loginInvalid;
+  }
+  return message.id === MISSING_PROPERTY ? t.emailUnverified : message.text;
+}
 
-export function LoginPage({ flow }: LoginPageProps) {
+export function LoginPage({ flow, messages = [] }: LoginPageProps) {
   const { locale } = useI18n();
   const t = stringsFor(locale);
-  const errors = flow ? flow.messages.map((message) => messageText(message, t)) : [t.loginFailed];
+  const flowMessages = flow?.messages ?? messages;
+  const errors =
+    flow || flowMessages.length > 0
+      ? flowMessages.map((message) => messageText(message, t))
+      : [t.loginFailed];
   const banner = errors.length > 0 && <Banner tone="error">{errors.join(" ")}</Banner>;
 
   return (
@@ -48,11 +58,21 @@ export function LoginPage({ flow }: LoginPageProps) {
               <input type="hidden" name="csrf_token" value={flow.csrfToken} />
               <input type="hidden" name="method" value="oidc" />
               {flow.providers.map((provider) => (
-                <Button variant="primary" type="submit" name="provider" value={provider}>
+                <Button
+                  variant="primary"
+                  type="submit"
+                  name="provider"
+                  value={provider}
+                  data-provider={provider}
+                >
                   {fill(t.continueWith, { provider: PROVIDER_NAMES[provider] ?? provider })}
                 </Button>
               ))}
             </form>
+          )}
+
+          {flow && flow.providers.length > 0 && flow.password && (
+            <p class="login-divider">{t.or}</p>
           )}
 
           {flow?.password && (

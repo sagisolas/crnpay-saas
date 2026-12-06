@@ -79,6 +79,32 @@ describe("kratosAuth", () => {
     expect(await auth.loginFlow("f1", "c=1")).toBeUndefined();
   });
 
+  it("reads registration flow errors", async () => {
+    respond(200, {
+      id: "r1",
+      ui: {
+        action: "http://crnpay.localhost/self-service/registration?flow=r1",
+        method: "POST",
+        nodes: [
+          input("default", "traits.email", "", [{ id: 4000002, text: "missing", type: "error" }]),
+        ],
+        messages: [{ id: 1040001, text: "sign up", type: "info" }],
+      },
+    });
+
+    expect(await auth.registrationMessages("r1", "c=1")).toEqual([
+      { id: 4000002, text: "missing" },
+    ]);
+    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toEqual(
+      new URL("http://kratos.test/self-service/registration/flows?id=r1"),
+    );
+  });
+
+  it("returns no registration flow when it expired", async () => {
+    respond(410);
+    expect(await auth.registrationMessages("r1", "c=1")).toBeUndefined();
+  });
+
   it("returns the logout url", async () => {
     respond(200, { logout_url: "http://crnpay.localhost/self-service/logout?token=t" });
     expect(await auth.logoutUrl("c=1")).toBe("http://crnpay.localhost/self-service/logout?token=t");

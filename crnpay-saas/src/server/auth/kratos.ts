@@ -21,6 +21,7 @@ export interface LoginView {
 export interface Auth {
   session(cookie: string | undefined): Promise<Session | undefined>;
   loginFlow(id: string, cookie: string | undefined): Promise<LoginView | undefined>;
+  registrationMessages(id: string, cookie: string | undefined): Promise<LoginMessage[] | undefined>;
   logoutUrl(cookie: string | undefined): Promise<string | undefined>;
 }
 
@@ -55,6 +56,11 @@ interface Logout {
 const stringValue = (node: Node | undefined): string =>
   typeof node?.attributes.value === "string" ? node.attributes.value : "";
 
+const errorMessages = ({ ui }: Flow): LoginMessage[] =>
+  [...(ui.messages ?? []), ...ui.nodes.flatMap((node) => node.messages)]
+    .filter((message) => message.type === "error")
+    .map(({ id, text }) => ({ id, text }));
+
 function loginView(flow: Flow): LoginView {
   const { nodes } = flow.ui;
   const named = (name: string) => nodes.find((node) => node.attributes.name === name);
@@ -66,9 +72,7 @@ function loginView(flow: Flow): LoginView {
     providers: nodes
       .filter((node) => node.group === "oidc" && node.attributes.name === "provider")
       .map(stringValue),
-    messages: [...(flow.ui.messages ?? []), ...nodes.flatMap((node) => node.messages)]
-      .filter((message) => message.type === "error")
-      .map(({ id, text }) => ({ id, text })),
+    messages: errorMessages(flow),
   };
 }
 
@@ -112,6 +116,20 @@ export function kratosAuth(publicUrl: string): Auth {
         throw new Error(`kratos login flow failed: ${String(response.status)}`);
       }
       return loginView((await response.json()) as Flow);
+    },
+
+    async registrationMessages(id, cookie) {
+      const response = await get(
+        `/self-service/registration/flows?id=${encodeURIComponent(id)}`,
+        cookie,
+      );
+      if (response.status === 404 || response.status === 410) {
+        return undefined;
+      }
+      if (!response.ok) {
+        throw new Error(`kratos registration flow failed: ${String(response.status)}`);
+      }
+      return errorMessages((await response.json()) as Flow);
     },
 
     async logoutUrl(cookie) {

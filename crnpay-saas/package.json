@@ -11,7 +11,7 @@
     "dev": "pnpm build:client && DEV_AUTH=true tsx watch --env-file=.env src/server/main.ts | pino-pretty",
     "build": "tsc -p tsconfig.build.json && pnpm build:client && pnpm build:theme",
     "build:theme": "esbuild src/sablier-theme/crnpay.ts src/sablier-theme/crnpay.css --bundle --minify --target=es2022 --loader:.woff2=empty --loader:.woff=empty --outdir=dist/sablier-theme && cp src/sablier-theme/crnpay.html dist/sablier-theme/",
-    "build:client": "esbuild src/client/instance.ts src/client/login.ts --bundle --minify --format=esm --target=es2022 --outdir=dist/public",
+    "build:client": "esbuild src/client/instance.ts src/client/login.ts --bundle --minify --format=esm --target=es2022 --outdir=dist/public --loader:.svg=file",
     "start": "node dist/server/main.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/client/tsconfig.json && tsc -p src/sablier-theme/tsconfig.json",
     "lint": "eslint .",
